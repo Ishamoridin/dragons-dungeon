@@ -651,7 +651,7 @@ export function createApp(db, { key, origin = 'http://localhost:5173', secureCoo
       Id: randomUUID(), CampaignName: input.CampaignName, DMId, RollerId: req.user.Id, RollerName: req.user.Username,
       ...(character ? { CharacterId: character.Id, CharacterName: character.Essence?.Alias || character.Name } : {}),
       Command: input.Command, Formula: input.Formula, Label: input.Label, Tokens: input.Tokens,
-      Rolls: outcome.rolls, Total: outcome.total, MaxTotal: outcome.maxTotal, Secret: input.Secret, CreatedAt: new Date().toISOString(),
+      Rolls: outcome.rolls, Total: outcome.total, MaxTotal: outcome.maxTotal, Secret: input.Secret, Reason: input.Reason, CreatedAt: new Date().toISOString(),
     }
     await rollLog.insertOne({ ...entry })
     realtime.publish({ type: 'roll', id: entry.Id, campaignName: entry.CampaignName, recipients: rollRecipients(entry, await sharersFor(DMId, entry.CampaignName)) })

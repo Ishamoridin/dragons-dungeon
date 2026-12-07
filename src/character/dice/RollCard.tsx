@@ -30,6 +30,7 @@ export default function RollCard({ roll, animate = false }: { roll: RollLogEntry
         </strong>
         <span className="roll-card-meta">
           {who}{roll.CharacterName && roll.CharacterName !== roll.RollerName ? ` (${roll.RollerName})` : ''}
+          {roll.Reason && <span className={`roll-card-reason${roll.Reason === 'DM requested' ? ' roll-card-reason-dm' : ''}`}>{roll.Reason}</span>}
           {roll.Secret && <span className="roll-card-secret"><EyeOff size={12} aria-hidden="true" /> Secret</span>}
         </span>
         <small className="roll-card-detail">{roll.Formula}{diceText ? ` · ${diceText}` : ''}{tokenText ? ` · ${tokenText}` : ''}</small>

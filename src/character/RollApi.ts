@@ -24,6 +24,8 @@ export type RollLogEntry = {
   // The same formula with every die at its highest face; the result animation scales against it.
   MaxTotal: number
   Secret: boolean
+  // Why the roll was made: a preset such as "DM requested", or free text.
+  Reason: string
   CreatedAt: string
   // Reactions other users left on a natural 20 or natural 1; one per user.
   Reactions?: RollReaction[]
@@ -37,7 +39,11 @@ export type RollInput = {
   Tokens: RollTokenValue[]
   CharacterId?: string
   Secret: boolean
+  Reason: string
 }
+
+// Kept in step with ROLL_REASONS in server/dice.mjs. "Other" opens a free-text field.
+export const ROLL_REASONS = ['DM requested', 'Attack', 'Defence', 'Skill check', 'Damage', 'Initiative', 'Saving throw', 'Just for fun'] as const
 
 export const postRoll = (input: RollInput) => api<RollLogEntry>('/rolls', 'POST', input)
 

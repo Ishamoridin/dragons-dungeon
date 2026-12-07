@@ -18,7 +18,11 @@ export const rollInput = z.object({
   Tokens: z.array(z.object({ Name: z.string().min(1).max(60), Value: z.number().finite() }).strict()).max(24).default([]),
   CharacterId: z.string().min(1).max(100).optional(),
   Secret: z.boolean().default(false),
+  // Why the roll was made: one of the presets ("DM requested" and friends) or free text.
+  Reason: z.string().trim().max(120).default(''),
 }).strict()
+
+export const ROLL_REASONS = ['DM requested', 'Attack', 'Defence', 'Skill check', 'Damage', 'Initiative', 'Saving throw', 'Just for fun']
 
 // --- Formula parsing -------------------------------------------------------------------------------------------
 // Grammar: expr := term (('+'|'-') term)* ; term := unary (('*'|'/') unary)* ; unary := '-'? atom ;

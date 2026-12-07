@@ -70,6 +70,7 @@ export default function DiceRollerModal({ campaignName, characters, initialChara
         Tokens: parsed.tokens,
         ...(character?.essence ? { CharacterId: character.id } : {}),
         Secret: secret,
+        Reason: '',
       })
       setLastRoll(roll)
       setHistory((rolls) => [roll, ...rolls.filter((entry) => entry.Id !== roll.Id)])

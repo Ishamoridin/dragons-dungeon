@@ -44,6 +44,9 @@ test('the roll schema bounds every field and fills defaults', () => {
   assert.deepEqual(parsed.Tokens, [])
   assert.equal(rollInput.safeParse({ ...valid, Formula: 'x'.repeat(301) }).success, false)
   assert.equal(rollInput.safeParse({ ...valid, Label: 'x'.repeat(121) }).success, false)
+  assert.equal(parsed.Reason, '')
+  assert.equal(rollInput.parse({ ...valid, Reason: ' DM requested ' }).Reason, 'DM requested')
+  assert.equal(rollInput.safeParse({ ...valid, Reason: 'x'.repeat(121) }).success, false)
   assert.equal(rollInput.safeParse({ ...valid, Tokens: [{ Name: 'Brawl', Value: Infinity }] }).success, false)
   assert.equal(rollInput.safeParse({ ...valid, Extra: true }).success, false)
 })
@@ -139,9 +142,10 @@ test('rolls are stored, scoped by campaign and pool, and naturals take reactions
     const login = async (username) => (await call('/auth/login', 'POST', { username, password })).cookie
     const [dm, p1, p2, p3] = await Promise.all(['dmone', 'playerone', 'playertwo', 'playerthree'].map(login))
 
-    const payload = { CampaignName: 'Ashen Vale', Command: '/r Brawl Melee Attack', Formula: '1d20+7', Label: 'Melee Attack', Tokens: [{ Name: 'Brawl', Value: 7 }], CharacterId: 'c-1', Secret: false }
+    const payload = { CampaignName: 'Ashen Vale', Command: '/r Brawl Melee Attack', Formula: '1d20+7', Label: 'Melee Attack', Tokens: [{ Name: 'Brawl', Value: 7 }], CharacterId: 'c-1', Secret: false, Reason: 'DM requested' }
     const created = await call('/rolls', 'POST', payload, p1)
     assert.equal(created.status, 201)
+    assert.equal(created.data.Reason, 'DM requested')
     assert.equal(created.data.CharacterName, 'Aria')
     assert.equal(created.data.DMId, 'dm-1')
     assert.ok(created.data.Total >= 8 && created.data.Total <= 27, 'a d20 plus 7 lands between 8 and 27')
