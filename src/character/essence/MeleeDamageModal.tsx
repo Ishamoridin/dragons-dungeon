@@ -127,6 +127,7 @@ export default function MeleeDamageModal({
   const hasSuffering = has(techniques, /Suffering Strike/i)
   const determination = data.Techniques.find((technique) => /Tempered by Determination/i.test(technique.Name))
   const willpowerBoostCap = determination ? 3 : 1
+  const willpowerBoostCost = willpowerBoost === 0 ? 0 : 10 + Math.max(0, willpowerBoost - 1) * 100
   const hasDragon = has(techniques, /Tempered By:\s*Dragon/i)
   const dragonApplies = hasDragon && source.attackLabel === 'Brawl'
   const baseDamageFormula = dragonApplies && dragonRoll
@@ -191,14 +192,19 @@ export default function MeleeDamageModal({
             </select>
           </label>
           <div className="melee-damage-stats">
-            <span>{source.attackLabel} {signed(source.attackBase + reseroRollBonus + toHitRuleBonus)}<small>effective to hit</small></span>
-            <span>Brawl Mod {signed(stats.brawl + brawlRuleBonus + reseroRollBonus)}<small>combat stat · Brawl/Physical</small></span>
+            <span>{source.attackLabel} {signed(source.attackBase + reseroRollBonus + toHitRuleBonus + willpowerBoost)}<small>effective to hit</small></span>
+            <span>Brawl Mod {signed(stats.brawl + brawlRuleBonus + reseroRollBonus + willpowerBoost)}<small>combat stat · Brawl/Physical</small></span>
             <span>Base <strong>{source.weapon.Damage}</strong></span>
             <span>Range <strong>{source.weapon.Range || 'Personal'}</strong></span>
           </div>
           <div className="melee-to-hit-rolls" aria-label="Melee to-hit options">
-            <RollButton roll={d20Roll(`${source.weapon.Name} attack`, `${source.attackLabel} to hit`, source.attackBase + reseroRollBonus + toHitRuleBonus)} text={`Roll ${source.attackLabel}`} />
-            {source.attackLabel !== 'Brawl' && <RollButton roll={d20Roll(`${source.weapon.Name} brawl`, 'Brawl to hit', stats.brawl + reseroRollBonus + brawlRuleBonus)} text="Roll Brawl" />}
+            <RollButton roll={d20Roll(`${source.weapon.Name} attack`, `${source.attackLabel} to hit`, source.attackBase + reseroRollBonus + toHitRuleBonus + willpowerBoost)} text={`Roll ${source.attackLabel}`} />
+            {source.attackLabel !== 'Brawl' && <RollButton roll={d20Roll(`${source.weapon.Name} brawl`, 'Brawl to hit', stats.brawl + reseroRollBonus + brawlRuleBonus + willpowerBoost)} text="Roll Brawl" />}
+            <label className="melee-willpower-boost" title={determination ? `${determination.Name}\n\n${determination.Details}` : 'Standard Willpower boost: 10 Willpower adds +1 to a roll, maximum +1.'}>
+              <span>Increase with Willpower</span>
+              <input type="number" min="0" max={willpowerBoostCap} step="1" value={willpowerBoost} onChange={(event) => setWillpowerBoost(Math.max(0, Math.min(willpowerBoostCap, event.currentTarget.valueAsNumber || 0)))} />
+              <small>{willpowerBoostCost} Willpower · max +{willpowerBoostCap}</small>
+            </label>
             <small>{[
               firstPotentialRollBonus ? `First Resero: +${firstPotentialRollBonus} from ${combatState.storedPotential} stored potential` : '',
               trueRollBonus ? `True: +${trueRollBonus} from ${trueHits} successful attacks` : '',
