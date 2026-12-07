@@ -361,6 +361,7 @@ function PlayerSheetView({
   onEssenceEdit,
   onEssenceAmount,
   onPortraitChange,
+  onReset,
 }: {
   record: CharacterSheetRecord
   onBack: () => void
@@ -370,6 +371,7 @@ function PlayerSheetView({
   onEssenceEdit?: (mutate: (draft: EssenceCharacterData) => void) => Promise<void>
   onEssenceAmount?: (change: EssenceChange) => Promise<void>
   onPortraitChange?: (portrait: Portrait | null) => Promise<void>
+  onReset?: () => Promise<{ data: EssenceCharacterData; message: string }>
 }) {
   const attributeEntries = Object.entries(record.Attributes)
   const resources = getResources(record)
@@ -389,7 +391,7 @@ function PlayerSheetView({
             <button type="button" className="sign-out-button" onClick={onBack}>Back to campaign desk</button>
           </div>
         </header>
-        <EssenceSheetBody data={record.Essence} role="dm" initialTab={getScreen<TabId>('dmSheetTab')} onTabChange={(dmSheetTab) => rememberScreen({ dmSheetTab })} onChange={onEssenceChange ? (change) => void onEssenceChange(change) : undefined} onEditData={onEssenceEdit ? (mutate) => void onEssenceEdit(mutate) : undefined} onEssenceChange={onEssenceAmount ? (change) => void onEssenceAmount(change) : undefined} portrait={record.Portrait} onPortraitChange={onPortraitChange ? (portrait) => void onPortraitChange(portrait) : undefined} />
+        <EssenceSheetBody data={record.Essence} role="dm" initialTab={getScreen<TabId>('dmSheetTab')} onTabChange={(dmSheetTab) => rememberScreen({ dmSheetTab })} onChange={onEssenceChange ? (change) => void onEssenceChange(change) : undefined} onEditData={onEssenceEdit ? (mutate) => void onEssenceEdit(mutate) : undefined} onEssenceChange={onEssenceAmount ? (change) => void onEssenceAmount(change) : undefined} portrait={record.Portrait} onPortraitChange={onPortraitChange ? (portrait) => void onPortraitChange(portrait) : undefined} onReset={onReset} />
       </div>
     )
   }
@@ -1513,7 +1515,29 @@ export default function DMConsole({ user, onSignOut, skin, onSkinChange, onUserC
   }
 
   if (previewCharacter) {
-    return <PlayerSheetView record={previewCharacter} onBack={() => setPreviewCharacterId(null)} skin={skin} onSkinChange={onSkinChange} onEssenceChange={(change) => updateEssence(previewCharacter.Id, (draft) => applySheetChange(draft, change, { name: user.Username, role: 'dm' }))} onEssenceEdit={(mutate) => updateEssence(previewCharacter.Id, mutate)} onEssenceAmount={(change) => updateEssence(previewCharacter.Id, (draft) => applyEssenceChange(draft, change, { name: user.Username, role: 'dm' }))} onPortraitChange={(portrait) => updatePortrait(previewCharacter.Id, portrait)} />
+    return <PlayerSheetView
+      record={previewCharacter}
+      onBack={() => setPreviewCharacterId(null)}
+      skin={skin}
+      onSkinChange={onSkinChange}
+      onEssenceChange={(change) => updateEssence(previewCharacter.Id, (draft) => applySheetChange(draft, change, { name: user.Username, role: 'dm' }))}
+      onEssenceEdit={(mutate) => updateEssence(previewCharacter.Id, mutate)}
+      onEssenceAmount={(change) => updateEssence(previewCharacter.Id, (draft) => applyEssenceChange(draft, change, { name: user.Username, role: 'dm' }))}
+      onPortraitChange={(portrait) => updatePortrait(previewCharacter.Id, portrait)}
+      onReset={async () => {
+        if (!previewCharacter.SheetSource) return { data: previewCharacter.Essence!, message: 'Reset from cached character.' }
+        try {
+          const result = await Promise.race([
+            syncCharacterSheetWithGoogleSheets(previewCharacter.Id),
+            new Promise<never>((_, reject) => window.setTimeout(() => reject(new Error('Sheet refresh timed out.')), 8000)),
+          ])
+          await loadCharacters()
+          return { data: result.record.Essence!, message: 'Reset from Google Sheets.' }
+        } catch {
+          return { data: previewCharacter.Essence!, message: 'Google Sheets unavailable; loaded cached character.' }
+        }
+      }}
+    />
   }
 
   const techniqueEntries: TechniqueEntry[] = [

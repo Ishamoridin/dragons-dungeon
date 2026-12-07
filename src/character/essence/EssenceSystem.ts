@@ -190,6 +190,17 @@ export const ZODIAC_ACTIVE_COST = { willpower: 50, action: 'Major Action', usesP
 export const damageLabel = (damage: string): string =>
   !damage.trim() || /^(n\/a|not applicable)$/i.test(damage.trim()) ? 'No Damage' : damage
 
+// Imported holdings can carry workbook state suffixes such as "(D)", "(H)", or "(T - D)".
+// The essence tree and rules use the canonical essence name without that state marker.
+export const essenceHoldingName = (name: string): string => name.replace(/\s*\((?:T\s*-\s*)?[DHB]\)\s*$/i, '').trim()
+
+export const essenceHoldingMarkers = (holding: { Name: string; Tempered?: boolean; Markers?: string[] }): string[] => {
+  const saved = holding.Markers ?? []
+  const match = holding.Name.match(/\(([^)]+)\)\s*$/)
+  const parsed = match?.[1].toUpperCase().split(/\s*-\s*|\s+/).filter((marker) => /^[TDHB]$/.test(marker)) ?? []
+  return [...new Set([...saved, ...parsed, ...(holding.Tempered ? ['T'] : [])])]
+}
+
 type EssenceTierRates = { amount: number; durationOrArea: number; range: number }
 
 // Divisors applied to the essence amount spent; Tier 5 (Harmony) combines two other essences instead.
@@ -244,7 +255,7 @@ export type EssenceDerived = {
     issued: number
     available: number
   }
-  resero: { maxPotential: number; damageBonus: number; armourBonus: number; rollBonus: number }
+  resero: { maxPotential: number; damageBonus: number; armourBonus: number; rollBonus: number; potentialDivisor: number }
   // Bonuses already included in maxHP, maxReiryoku and armour while a Resero stage is active.
   reseroActive: {
     stage: ReseroStage
@@ -296,7 +307,7 @@ export function skillCap(data: EssenceCharacterData, skill: EssenceSkillDefiniti
 
 const sum = (values: number[]) => values.reduce((total, value) => total + value, 0)
 
-export function computeEssenceStats(data: EssenceCharacterData, reseroStage: ReseroStage | null = null, activeWeapons: string[] = []): EssenceDerived {
+export function computeEssenceStats(data: EssenceCharacterData, reseroStage: ReseroStage | null = null, activeWeapons: string[] = [], storedPotential?: number, masteryOverride?: number): EssenceDerived {
   const woundModifiers = (data.Injuries ?? []).flatMap((injury) => interpretWoundResult(injury.Result, ESSENCE_WOUND_TARGETS).Modifiers)
   const adjusted = (id: string, value: number) => applyWoundModifiers(woundTargets.get(id) ?? { Id: id, Name: id }, value, woundModifiers)
   const attributes = Object.fromEntries(Object.entries(data.Attributes).map(([id, value]) => [id, adjusted(`attribute:${id}`, value)]))
@@ -324,12 +335,14 @@ export function computeEssenceStats(data: EssenceCharacterData, reseroStage: Res
   const skillsInvested = sum(Object.values(data.Skills)) - STARTING_POINTS.skills
   const totalInvested = attributesInvested + skillsInvested
 
-  const potentialTier = Math.floor(data.PotentialStored / 500)
   const activeResero = reseroStage ? data.Resero.find((stage) => stage.Stage === reseroStage) : undefined
   // Lower stages keep applying; HP and Reiryoku add up while armour takes only the highest bonus.
   const appliedResero = reseroStage
     ? data.Resero.filter((stage) => RESERO_ORDER.indexOf(stage.Stage) <= RESERO_ORDER.indexOf(reseroStage))
     : []
+  const firstReseroActive = appliedResero.some((stage) => stage.Stage === 'First')
+  const mastery = Math.max(0, Math.min(150, masteryOverride ?? data.Mastery))
+  const potentialTier = firstReseroActive ? Math.floor((storedPotential ?? data.PotentialStored) / 500) : 0
   const reseroHP = sum(appliedResero.map((stage) => stage.BonusHP))
   const reseroReiryoku = sum(appliedResero.map((stage) => stage.BonusReiryoku))
   const reseroArmour = Math.max(0, ...appliedResero.map((stage) => stage.BonusArmour))
@@ -374,10 +387,11 @@ export function computeEssenceStats(data: EssenceCharacterData, reseroStage: Res
       available: data.DMIssuedPoints - totalInvested,
     },
     resero: {
-      maxPotential: 5000 + Math.floor(data.Mastery / 10) * 100,
-      damageBonus: (25 + Math.floor(data.Mastery / 25) * 10) * potentialTier,
+      maxPotential: 5000 + Math.floor(mastery / 10) * 100,
+      damageBonus: (25 + Math.floor(mastery / 25) * 10) * potentialTier,
       armourBonus: potentialTier * 25,
-      rollBonus: Math.min(potentialTier, 4 + Math.floor(data.Mastery / 50)),
+      rollBonus: Math.min(potentialTier, 4 + Math.floor(mastery / 50)),
+      potentialDivisor: Math.max(2, 4 - Math.floor(mastery / 75)),
     },
     reseroActive: activeResero
       ? {

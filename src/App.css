@@ -3632,11 +3632,27 @@ h1 {
 
 .essence-skill-row {
   display: grid;
-  grid-template-columns: minmax(0, 1.2fr) minmax(0, 1.4fr) auto auto;
+  grid-template-columns: minmax(0, 1.2fr) minmax(0, 1.1fr) minmax(150px, auto) auto;
   align-items: center;
   gap: 10px;
   padding: 4px 0;
   border-top: 1px solid var(--skin-border, rgba(255, 255, 255, 0.06));
+}
+
+.essence-roll-breakdown {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: flex-end;
+  gap: 4px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.essence-roll-modifier {
+  color: var(--skin-accent, #8fd3ff);
+  cursor: help;
+  border-bottom: 1px dotted currentColor;
 }
 
 .essence-armour-row {
@@ -4763,9 +4779,412 @@ h1 {
   gap: 12px;
 }
 
+.melee-damage-backdrop {
+  z-index: 31;
+}
+
+.melee-damage-modal {
+  width: min(760px, calc(100vw - 32px));
+  max-height: min(90vh, 880px);
+  overflow-y: auto;
+}
+
+.melee-damage-source {
+  display: grid;
+  grid-template-columns: minmax(220px, 1fr) auto;
+  gap: 14px;
+  align-items: end;
+  padding: 12px;
+  border: 1px solid var(--skin-border, rgba(255, 255, 255, 0.16));
+  border-radius: 6px;
+  background: rgba(255, 255, 255, 0.025);
+}
+
+.melee-damage-source label {
+  display: grid;
+  gap: 5px;
+  font-size: 0.78rem;
+  font-weight: 700;
+}
+
+.melee-damage-source select,
+.melee-damage-modal input {
+  min-height: 32px;
+  color: inherit;
+  font: inherit;
+  background: #1b191f;
+  border: 1px solid var(--skin-border, rgba(255, 255, 255, 0.22));
+  border-radius: 4px;
+}
+
+.melee-resero-section {
+  display: grid;
+  gap: 10px;
+  padding: 12px;
+  border: 1px solid rgba(224, 42, 36, 0.45);
+  border-radius: 6px;
+  background: rgba(224, 42, 36, 0.06);
+}
+
+.melee-resero-section > header {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.melee-resero-section h3,
+.melee-combat-state h3 {
+  margin: 0;
+  font-size: 0.86rem;
+}
+
+.melee-resero-section > header small {
+  color: var(--skin-muted, #aaa3b4);
+  font-size: 0.72rem;
+}
+
+.melee-resero-summary {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(90px, 1fr));
+  gap: 8px;
+}
+
+.melee-resero-summary span {
+  display: grid;
+  gap: 1px;
+  padding: 6px 8px;
+  border: 1px solid var(--skin-border, rgba(255, 255, 255, 0.1));
+  border-radius: 4px;
+  color: var(--skin-muted, #aaa3b4);
+  font-size: 0.7rem;
+}
+
+.melee-resero-summary strong {
+  color: inherit;
+  font-size: 0.9rem;
+}
+
+.melee-resero-settings {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.melee-resero-settings label {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 84px;
+  gap: 3px 8px;
+  align-items: center;
+  font-size: 0.76rem;
+  font-weight: 700;
+}
+
+.melee-resero-settings input {
+  width: 84px;
+  padding: 4px 6px;
+}
+
+.melee-resero-settings small {
+  color: var(--skin-muted, #aaa3b4);
+  font-size: 0.68rem;
+  font-weight: 400;
+}
+
+.melee-combat-state {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  padding: 12px;
+  border: 1px solid var(--skin-border, rgba(255, 255, 255, 0.16));
+  border-radius: 6px;
+  background: rgba(255, 255, 255, 0.025);
+}
+
+.melee-combat-state h3 {
+  grid-column: 1 / -1;
+}
+
+.melee-combat-state > label {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 84px;
+  gap: 3px 8px;
+  align-items: center;
+  font-size: 0.76rem;
+  font-weight: 700;
+}
+
+.melee-combat-state > label input {
+  width: 84px;
+  padding: 4px 6px;
+}
+
+.melee-combat-state > label small {
+  color: var(--skin-muted, #aaa3b4);
+  font-size: 0.68rem;
+  font-weight: 400;
+}
+
+.melee-state-action {
+  display: grid;
+  grid-template-columns: 20px minmax(0, 1fr) 74px;
+  gap: 8px;
+  align-items: center;
+  grid-column: 1 / -1;
+  padding-top: 8px;
+  border-top: 1px solid var(--skin-border, rgba(255, 255, 255, 0.12));
+}
+
+.melee-state-action span {
+  display: grid;
+}
+
+.melee-state-action small {
+  color: var(--skin-muted, #aaa3b4);
+  font-size: 0.68rem;
+}
+
+.melee-state-action > input[type='number'] {
+  width: 74px;
+  padding: 4px 6px;
+}
+
+.melee-damage-stats {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px 16px;
+  font-size: 0.78rem;
+}
+
+.melee-damage-stats span {
+  display: grid;
+}
+
+.melee-damage-stats small,
+.melee-to-hit-rolls small {
+  color: var(--skin-muted, #aaa3b4);
+  font-size: 0.68rem;
+}
+
+.melee-to-hit-rolls {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.melee-to-hit-rolls small {
+  margin-left: auto;
+}
+
+.melee-damage-result {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 14px 16px;
+  border: 1px solid rgba(224, 42, 36, 0.5);
+  border-radius: 6px;
+  background: rgba(224, 42, 36, 0.1);
+}
+
+.melee-damage-result > div {
+  display: grid;
+  min-width: 0;
+  gap: 2px;
+}
+
+.melee-damage-result strong {
+  overflow-wrap: anywhere;
+  font-size: 1.35rem;
+}
+
+.melee-damage-result span,
+.melee-damage-result small {
+  color: var(--skin-muted, #aaa3b4);
+  font-size: 0.75rem;
+}
+
+.melee-passive-section,
+.melee-modifier-section {
+  display: grid;
+  gap: 8px;
+}
+
+.melee-passive-section h3,
+.melee-modifier-section h3 {
+  margin: 2px 0 0;
+  font-size: 0.9rem;
+}
+
+.melee-passive-list {
+  display: grid;
+  gap: 6px;
+}
+
+.melee-passive-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 14px;
+  min-width: 0;
+  padding: 10px 12px;
+  border: 1px solid var(--skin-border, rgba(255, 255, 255, 0.12));
+  border-radius: 5px;
+  background: rgba(255, 255, 255, 0.025);
+}
+
+.melee-passive-row > span {
+  display: grid;
+  min-width: 0;
+  gap: 2px;
+}
+
+.melee-passive-row small {
+  color: var(--skin-muted, #aaa3b4);
+  font-size: 0.7rem;
+}
+
+.melee-passive-row > strong {
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.melee-modifier-section h3 {
+  margin: 2px 0 0;
+  font-size: 0.9rem;
+}
+
+.melee-modifier-list {
+  display: grid;
+  gap: 6px;
+}
+
+.melee-modifier-row {
+  display: grid;
+  grid-template-columns: 20px minmax(0, 1fr) auto;
+  gap: 10px;
+  align-items: center;
+  min-height: 48px;
+  padding: 7px 10px;
+  border: 1px solid var(--skin-border, rgba(255, 255, 255, 0.12));
+  border-radius: 5px;
+  cursor: pointer;
+}
+
+.melee-modifier-row:hover {
+  background: rgba(255, 255, 255, 0.035);
+}
+
+.melee-modifier-row > span {
+  display: grid;
+  gap: 1px;
+}
+
+.melee-modifier-row small {
+  color: var(--skin-muted, #aaa3b4);
+  font-size: 0.7rem;
+}
+
+.melee-modifier-row .melee-value {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.melee-value input {
+  width: 74px;
+  padding: 4px 6px;
+}
+
+.melee-modifier-state {
+  min-width: 42px;
+  color: var(--skin-muted, #aaa3b4);
+  font-size: 0.75rem;
+  text-align: center;
+}
+
+@media (max-width: 640px) {
+  .melee-resero-summary {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .melee-resero-settings,
+  .melee-combat-state {
+    grid-template-columns: 1fr;
+  }
+
+  .melee-damage-source {
+    grid-template-columns: 1fr;
+  }
+
+  .melee-damage-stats {
+    justify-content: flex-start;
+  }
+
+  .melee-damage-result {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .melee-modifier-row {
+    grid-template-columns: 20px minmax(0, 1fr);
+  }
+
+  .melee-value,
+  .melee-modifier-state {
+    grid-column: 2;
+    justify-self: start;
+  }
+}
+
 .essence-combat-head-actions {
   display: inline-flex;
   gap: 8px;
+}
+
+.essence-combat-gym-state {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(180px, 1fr));
+  gap: 10px;
+  padding: 10px;
+  border: 1px solid var(--skin-border, rgba(255, 255, 255, 0.16));
+  border-radius: 6px;
+  background: rgba(255, 255, 255, 0.025);
+}
+
+.essence-combat-gym-state label {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 88px;
+  gap: 3px 10px;
+  align-items: center;
+  font-size: 0.78rem;
+  font-weight: 700;
+}
+
+.essence-combat-gym-state input {
+  width: 88px;
+  min-height: 32px;
+  padding: 4px 6px;
+  color: inherit;
+  font: inherit;
+  background: #1b191f;
+  border: 1px solid var(--skin-border, rgba(255, 255, 255, 0.22));
+  border-radius: 4px;
+}
+
+.essence-combat-gym-state small {
+  color: var(--skin-muted, #aaa3b4);
+  font-size: 0.68rem;
+  font-weight: 400;
+}
+
+@media (max-width: 640px) {
+  .essence-combat-gym-state {
+    grid-template-columns: 1fr;
+  }
 }
 
 .essence-record {

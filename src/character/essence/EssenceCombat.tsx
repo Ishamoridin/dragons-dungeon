@@ -1,11 +1,14 @@
 import { useState } from 'react'
 import RollButton from './RollButton'
+import MeleeDamageModal from './MeleeDamageModal'
 import { d20Roll, maxRoll, scaleRoll, toRoll, type Roll } from './Roll20'
 import { ATTRIBUTE_GROUPS, ESSENCE_ATTRIBUTES, ESSENCE_SKILLS, isReseroUnlocked, weaponFormBonus, type EssenceDerived, type ReseroStage } from './EssenceSystem'
 import type { EssenceCharacterData } from './EssenceTypes'
+import { movementFor, rollModifiersFor, sheetRuleModifiers, type RollTarget } from './SheetMechanics'
 
 export type ResourceKey = 'hp' | 'reiryoku' | 'willpower'
 export type CurrentValues = Partial<Record<ResourceKey, number>>
+export type CombatState = { snowballCharges: number; storedPotential: number; mastery: number; trueHits: number; nearbyZodiac: number }
 
 // An unset current value means the pool is full.
 export const clampCurrent = (value: number | undefined, max: number) => Math.max(0, Math.min(max, value ?? max))
@@ -163,8 +166,9 @@ function buildActions(data: EssenceCharacterData, stats: EssenceDerived): Action
     /melee/i.test(weapon.Range) || ['Spirit Blade', 'Spirit Body'].includes(weapon.Category)
   const eligibleSpells = data.Spells.filter((spell) => !data.DisabledSpellPaths?.includes(spell.Path))
 
-  const rollBonus = stats.reseroActive ? stats.resero.rollBonus : 0
-  const damageBonus = stats.reseroActive ? stats.resero.damageBonus : 0
+  const inheritedStages = stats.reseroActive?.stages ?? []
+  const rollBonus = inheritedStages.includes('First') ? stats.resero.rollBonus : 0
+  const damageBonus = (inheritedStages.includes('Partial') ? 25 : 0) + (inheritedStages.includes('First') ? stats.resero.damageBonus : 0)
   actions.push({
     ...base,
     id: 'basic-melee',
@@ -233,6 +237,22 @@ function buildActions(data: EssenceCharacterData, stats: EssenceDerived): Action
 const signed = (value: number) => (value >= 0 ? `+${value}` : String(value))
 const fmt = (value: number): string => Number.isInteger(value) ? String(value) : value.toFixed(2).replace(/0$/, '')
 
+type RollModifierPart = { source: string; label: string; value: number }
+
+function RollBreakdown({ base, parts }: { base: number; parts: RollModifierPart[] }) {
+  const modifier = parts.reduce((total, part) => total + part.value, 0)
+  const tooltip = parts.length
+    ? parts.map((part) => `${signed(part.value)} ${part.source}: ${part.label}`).join('\n')
+    : 'No Technique, Other Note, or active Resero modifiers apply to this roll.'
+  return <span className="essence-roll-breakdown">
+    <span>({fmt(base)})</span>
+    <span>+</span>
+    <span className="essence-roll-modifier" title={tooltip}>({signed(modifier)})</span>
+    <span>=</span>
+    <strong>{fmt(base + modifier)}</strong>
+  </span>
+}
+
 export function EssenceCombatModule({
   data,
   stats,
@@ -242,9 +262,12 @@ export function EssenceCombatModule({
   onReseroChange,
   activeWeapons,
   onWeaponsChange,
+  combatState,
+  onCombatStateChange,
   derived,
   open,
   onClose,
+  onReset,
 }: {
   data: EssenceCharacterData
   stats: EssenceDerived
@@ -255,14 +278,19 @@ export function EssenceCombatModule({
   // Names of the spirit weapons currently summoned.
   activeWeapons: string[]
   onWeaponsChange: (names: string[]) => void
+  combatState: CombatState
+  onCombatStateChange: (patch: Partial<CombatState>) => void
   // Combat summary rows as shown on the sheet's combat bar: [label, value, rollable].
   derived: [string, number, boolean][]
   open: boolean
   onClose: () => void
+  onReset?: () => Promise<{ data: EssenceCharacterData; message: string }>
 }) {
   const [openKind, setOpenKind] = useState<ActionKind | null>(null)
   const [openStats, setOpenStats] = useState<StatsKind | null>(null)
+  const [meleeDamageOpen, setMeleeDamageOpen] = useState(false)
   const [message, setMessage] = useState('')
+  const [resetting, setResetting] = useState(false)
   const [used, setUsed] = useState<string[]>([])
   const [amounts, setAmounts] = useState<Record<string, number>>({})
   const [choices, setChoices] = useState<Record<string, string>>({})
@@ -323,17 +351,56 @@ export function EssenceCombatModule({
     setMessage(`Maintained ${definition.Stage} Resero: -${definition.CostToMaintain} Reiryoku.`)
   }
 
-  const reset = () => {
-    onCurrentChange({ hp: undefined, reiryoku: undefined, willpower: undefined })
-    setUsed([])
-    setMessage('Pools restored; once-per-session actions reset.')
+  const reset = async () => {
+    if (!onReset) {
+      onCurrentChange({ hp: undefined, reiryoku: undefined, willpower: undefined })
+      setUsed([])
+      onReseroChange(null)
+      setMessage('Combat reset.')
+      return
+    }
+    setResetting(true)
+    try {
+      const result = await onReset()
+      onCurrentChange({ hp: undefined, reiryoku: undefined, willpower: undefined })
+      onWeaponsChange([])
+      onReseroChange(null)
+      onCombatStateChange({ snowballCharges: 0, storedPotential: result.data.PotentialStored, mastery: result.data.Mastery, trueHits: 0, nearbyZodiac: 0 })
+      setUsed([])
+      setOpenKind(null)
+      setOpenStats(null)
+      setMeleeDamageOpen(false)
+      setMessage(result.message)
+    } finally {
+      setResetting(false)
+    }
   }
 
   const bonus = stats.reseroActive
+  const savedRollRules = sheetRuleModifiers(data, reseroStage)
+  const rollModifierParts = (target: RollTarget): RollModifierPart[] => {
+    const parts: RollModifierPart[] = rollModifiersFor(savedRollRules, target).map((rule) => ({ source: rule.source, label: rule.label, value: rule.value }))
+    if (bonus?.stages.includes('First') && stats.resero.rollBonus) parts.push({ source: `${reseroStage} Resero`, label: `First Resero Potential: +${stats.resero.rollBonus}`, value: stats.resero.rollBonus })
+    if (bonus?.stage === 'True' && target.kind === 'attack' && combatState.trueHits) parts.push({ source: 'True Resero', label: `${combatState.trueHits} successful attack${combatState.trueHits === 1 ? '' : 's'}`, value: Math.min(10, combatState.trueHits) })
+    return parts
+  }
+  const inheritedDamage = bonus
+    ? (bonus.stages.includes('Partial') ? 25 : 0) + (bonus.stages.includes('First') ? stats.resero.damageBonus : 0)
+    : 0
+  const movement = movementFor(data, reseroStage, combatState.nearbyZodiac)
+  const movementTooltip = movement.parts.map((part) => `${signed(part.value)} ${part.source}: ${part.label}`).join('\n')
+  const nearbyZodiac = Math.max(0, Math.floor(combatState.nearbyZodiac))
+  const nearbyMajorActions = Math.floor(nearbyZodiac / 5)
+  const nearbyArmour = nearbyZodiac * 25
+  const nearbyReiryokuDamage = nearbyZodiac * 10
+  const nearbyReishiHealing = nearbyZodiac * 20
   const stages: (ReseroStage | null)[] = [null, 'Partial', 'First', 'True']
   // Resero stages are named after the weapon they belong to ("Snowball - Overrun"); that weapon is the Resero weapon.
   const reseroWeapon = data.SpiritWeapons.find((weapon) => data.Resero.some((stage) => stage.Name.toLowerCase().startsWith(weapon.Name.toLowerCase())))
   const extraMinor = stats.weaponForms.reduce((total, form) => total + form.extraMinorActions, 0)
+  const isGym = data.SpiritWeapons.some((weapon) => weapon.Name === 'Snowball')
+    && data.SpiritWeapons.some((weapon) => weapon.Name === 'Stick')
+    && data.Resero.some((stage) => stage.Stage === 'First' && /Snowball:\s*Realised Potential/i.test(stage.Name))
   // Only one spirit weapon is wielded at a time. A weapon other than the Resero weapon (Stick, for instance) is an
   // anti-Resero form: while it is out, Partial, First and True Resero cannot be entered.
   const wielded = data.SpiritWeapons.find((weapon) => activeWeapons.includes(weapon.Name))
@@ -367,7 +434,7 @@ export function EssenceCombatModule({
       <div className="essence-combat-head">
         <h2 id="essence-combat-title">Combat</h2>
         <span className="essence-combat-head-actions">
-          <button type="button" className="roll-button" onClick={reset}>Restore pools</button>
+          <button type="button" className="roll-button" disabled={resetting} onClick={() => void reset()}>{resetting ? 'Refreshing...' : 'Reset'}</button>
           <button type="button" className="modal-toggle" onClick={onClose}>Close</button>
         </span>
       </div>
@@ -378,6 +445,7 @@ export function EssenceCombatModule({
             {KIND_LABELS[kind]} <span>{actions.filter((entry) => entry.kind === kind).length}</span>
           </button>
         ))}
+        <button type="button" onClick={() => setMeleeDamageOpen(true)}>Melee damage</button>
       </div>
 
       <div className="essence-combat-actions" role="group" aria-label="Rollable stats">
@@ -406,6 +474,59 @@ export function EssenceCombatModule({
         })}
       </div>
 
+      {isGym && <div className="essence-combat-gym-state" role="group" aria-label="Gym combat state">
+        <label>
+          <span>Number of Zodiac nearby</span>
+          <input
+            type="number"
+            min="0"
+            step="1"
+            value={combatState.nearbyZodiac}
+            onChange={(event) => onCombatStateChange({ nearbyZodiac: Math.max(0, Math.floor(event.currentTarget.valueAsNumber || 0)) })}
+          />
+          <small>{nearbyArmour} armour · +{nearbyReiryokuDamage} Rei damage · +{nearbyMajorActions} Major · +{nearbyReishiHealing} Reishi healing</small>
+        </label>
+        <label>
+          <span>Snowball charges</span>
+          <input
+            type="number"
+            min="0"
+            step="1"
+            value={combatState.snowballCharges}
+            onChange={(event) => onCombatStateChange({ snowballCharges: Math.max(0, Math.floor(event.currentTarget.valueAsNumber || 0)) })}
+          />
+          <small>current stock</small>
+        </label>
+        <label>
+          <span>Realised Potential stored</span>
+          <input
+            type="number"
+            min="0"
+            max={stats.resero.maxPotential}
+            step="1"
+            value={combatState.storedPotential}
+            onChange={(event) => onCombatStateChange({ storedPotential: Math.max(0, Math.min(stats.resero.maxPotential, event.currentTarget.valueAsNumber || 0)) })}
+          />
+          <small>of {stats.resero.maxPotential}; {Math.floor(combatState.storedPotential / 500)} tiers</small>
+        </label>
+        <label>
+          <span>Realised Potential Mastery</span>
+          <input
+            type="number"
+            min="0"
+            max="150"
+            step="1"
+            value={combatState.mastery}
+            onChange={(event) => {
+              const mastery = Math.max(0, Math.min(150, Math.floor(event.currentTarget.valueAsNumber || 0)))
+              const maxPotential = 5000 + Math.floor(mastery / 10) * 100
+              onCombatStateChange({ mastery, storedPotential: Math.min(combatState.storedPotential, maxPotential) })
+            }}
+          />
+          <small>of 150; release /{stats.resero.potentialDivisor}</small>
+        </label>
+      </div>}
+
       <div className="essence-combat-resero" role="group" aria-label="Resero state">
         <span className="essence-sub">Resero{reseroWeapon ? ` · ${reseroWeapon.Name}` : ''}</span>
         {stages.map((stage) => {
@@ -433,13 +554,16 @@ export function EssenceCombatModule({
       <div className="essence-stat-grid">
         <div><span>Max HP</span><strong>{stats.maxHP}</strong>{bonus && <small>{signed(bonus.hp)} Resero</small>}{stats.weaponForms.filter((form) => form.hp).map((form) => <small key={form.name}>{signed(form.hp)} {form.name}</small>)}</div>
         <div><span>Max Reiryoku</span><strong>{stats.maxReiryoku}</strong>{bonus && <small>{signed(bonus.reiryoku)} Resero</small>}{stats.weaponForms.filter((form) => form.reiryoku).map((form) => <small key={form.name}>{signed(form.reiryoku)} {form.name}</small>)}</div>
-        <div><span>Armour</span><strong>{stats.armour}</strong>{bonus && <small>{signed(bonus.armour)} Resero</small>}{stats.weaponForms.filter((form) => form.armour).map((form) => <small key={form.name}>{signed(form.armour)} {form.name}</small>)}</div>
-        <div><span>Resero damage</span><strong>{bonus ? stats.resero.damageBonus : 0}</strong></div>
-        <div><span>Resero roll</span><strong>{bonus ? signed(stats.resero.rollBonus) : '+0'}</strong></div>
+        <div><span>Armour</span><strong>{stats.armour + nearbyArmour}</strong>{bonus && <small>{signed(bonus.armour)} Resero</small>}{nearbyArmour > 0 && <small>{signed(nearbyArmour)} Spire-Kin</small>}{stats.weaponForms.filter((form) => form.armour).map((form) => <small key={form.name}>{signed(form.armour)} {form.name}</small>)}</div>
+        <div><span>Resero damage</span><strong>{inheritedDamage}</strong>{nearbyReiryokuDamage > 0 && <small>{signed(nearbyReiryokuDamage)} Rei techniques</small>}</div>
+        <div title={movementTooltip}><span>Movement</span><strong>{fmt(movement.total)} tiles</strong></div>
+        {nearbyMajorActions > 0 && <div><span>Major actions</span><strong>{1 + nearbyMajorActions}</strong><small>Spire-Kin: 1 per 5 nearby Zodiac</small></div>}
         {extraMinor > 0 && <div><span>Minor actions</span><strong>{1 + extraMinor}</strong><small>{stats.weaponForms.filter((form) => form.extraMinorActions).map((form) => form.name).join(', ')}</small></div>}
       </div>
 
       {message && <p className="essence-note" role="status">{message}</p>}
+
+      {meleeDamageOpen && <MeleeDamageModal data={data} stats={stats} combatState={combatState} onCombatStateChange={onCombatStateChange} onClose={() => setMeleeDamageOpen(false)} />}
 
       {bonus && (
         <div className="essence-resero-effects" aria-label="Active Resero effects">
@@ -557,36 +681,51 @@ export function EssenceCombatModule({
             </header>
             {openStats === 'combat' && (
               <div className="essence-skill-list">
-                {derived.map(([label, value, rollable]) => (
-                  <div className="essence-skill-row" key={label}>
+                {derived.map(([label, value, rollable]) => {
+                  const plain = label.toLowerCase().replace(/\s+mod(?:ifier)?$/i, '').trim()
+                  const physical = ['armour', 'dodge', 'defense', 'ranged', 'weaponry', 'brawl', 'initiative'].includes(plain)
+                  const rei = /reiatsu|reishi|reiryoku/i.test(label)
+                  const target: RollTarget = { name: plain, aliases: [label, 'combat', ...(rei ? ['rei'] : [])], group: physical ? 'physical' : undefined, kind: rollable && ['dodge', 'defense', 'ranged', 'weaponry', 'brawl'].includes(plain) ? 'attack' : 'general' }
+                  const parts = rollModifierParts(target)
+                  const total = value + parts.reduce((sum, part) => sum + part.value, 0)
+                  return <div className="essence-skill-row" key={label}>
                     <strong>{label}</strong>
                     <small />
-                    <span>{fmt(value)}</span>
-                    <small>{rollable && <RollButton roll={d20Roll(label, 'Roll', value)} />}</small>
+                    <RollBreakdown base={value} parts={parts} />
+                    <small>{rollable && <RollButton roll={d20Roll(label, 'Roll', total)} />}</small>
                   </div>
-                ))}
+                })}
               </div>
             )}
             {openStats !== 'combat' && ATTRIBUTE_GROUPS.map((group) => (
               <section className="essence-panel" key={group.Id}>
                 <h3>{group.Label}</h3>
                 <div className="essence-skill-list">
-                  {openStats === 'attributes' && ESSENCE_ATTRIBUTES.filter((attribute) => attribute.Group === group.Id).map((attribute) => (
-                    <div className="essence-skill-row" key={attribute.Id} title={attribute.Description}>
+                  {openStats === 'attributes' && ESSENCE_ATTRIBUTES.filter((attribute) => attribute.Group === group.Id).map((attribute) => {
+                    const value = stats.attributes[attribute.Id] ?? data.Attributes[attribute.Id] ?? 0
+                    const rei = attribute.Tag === 'reir' || attribute.Tag === 'reia' || attribute.Tag === 'reis'
+                    const parts = rollModifierParts({ name: attribute.Name, group: group.Id, aliases: [attribute.Id, attribute.Tag, 'attribute', ...(rei ? ['rei'] : [])], kind: 'general' })
+                    const total = value + parts.reduce((sum, part) => sum + part.value, 0)
+                    return <div className="essence-skill-row" key={attribute.Id} title={attribute.Description}>
                       <strong>{attribute.Name}</strong>
                       <small>{attribute.Tag.toUpperCase()}</small>
-                      <span>{fmt(stats.attributes[attribute.Id] ?? data.Attributes[attribute.Id] ?? 0)}</span>
-                      <small><RollButton roll={d20Roll(attribute.Name, 'Roll', stats.attributes[attribute.Id] ?? data.Attributes[attribute.Id] ?? 0)} /></small>
+                      <RollBreakdown base={value} parts={parts} />
+                      <small><RollButton roll={d20Roll(attribute.Name, 'Roll', total)} /></small>
                     </div>
-                  ))}
-                  {openStats === 'skills' && ESSENCE_SKILLS.filter((skill) => skill.Group === group.Id).map((skill) => (
-                    <div className="essence-skill-row" key={skill.Id}>
+                  })}
+                  {openStats === 'skills' && ESSENCE_SKILLS.filter((skill) => skill.Group === group.Id).map((skill) => {
+                    const value = stats.skills[skill.Id] ?? data.Skills[skill.Id] ?? 0
+                    const attack = ['brawl', 'ranged', 'weaponry'].includes(skill.Id)
+                    const rei = skill.Governors.some((tag) => tag === 'reir' || tag === 'reia' || tag === 'reis')
+                    const parts = rollModifierParts({ name: skill.Name, group: group.Id, aliases: [skill.Id, 'skill', ...(rei ? ['rei'] : [])], kind: attack ? 'attack' : 'general' })
+                    const total = value + parts.reduce((sum, part) => sum + part.value, 0)
+                    return <div className="essence-skill-row" key={skill.Id}>
                       <strong>{skill.Name}</strong>
                       <small>{skill.Governors.map(tagName).join(' / ')}</small>
-                      <span>{fmt(stats.skills[skill.Id] ?? data.Skills[skill.Id] ?? 0)}</span>
-                      <small><RollButton roll={d20Roll(skill.Name, 'Roll', stats.skills[skill.Id] ?? data.Skills[skill.Id] ?? 0)} /></small>
+                      <RollBreakdown base={value} parts={parts} />
+                      <small><RollButton roll={d20Roll(skill.Name, 'Roll', total)} /></small>
                     </div>
-                  ))}
+                  })}
                 </div>
               </section>
             ))}

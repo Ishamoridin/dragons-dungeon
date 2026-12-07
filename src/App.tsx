@@ -3,7 +3,7 @@ import './App.css'
 import Person from './character/Person'
 import type { Attribute } from './character/Attribute'
 import { SKILLS, type Skill } from './character/Skills'
-import { refreshCharacterSheets, updateCharacterSheet, displayName, type CharacterSheetRecord } from './character/CharacterSheetDatabase'
+import { refreshCharacterSheets, syncCharacterSheetWithGoogleSheets, updateCharacterSheet, displayName, type CharacterSheetRecord } from './character/CharacterSheetDatabase'
 import { portraitShellClass, portraitStyle, type Portrait } from './character/Portrait'
 import { skinArtStyle } from './skins'
 import { getScreen, rememberScreen } from './character/ScreenState'
@@ -499,7 +499,31 @@ function App() {
             <SettingsMenu user={currentUser} pageSkin={pageSkin} onSkinChange={handleSkinChange} onLogout={handleLogout} onUserChange={activateUser} />
           </div>
         </header>
-        <EssenceSheetBody data={viewedEssence.Essence} role="player" initialTab={getScreen<TabId>('sheetTab')} onTabChange={(sheetTab) => rememberScreen({ sheetTab })} onChange={(change) => void editEssence(viewedEssence.Id, change)} onEssenceChange={(change) => void changeEssence(viewedEssence.Id, change)} development={{ campaignName: viewedEssence.CampaignName, onRequest: (request) => void requestDevelopment(viewedEssence.Id, request) }} portrait={viewedEssence.Portrait} onPortraitChange={(portrait) => void setPortrait(viewedEssence.Id, portrait)} roller={{ campaignName: viewedEssence.CampaignName, characterId: viewedEssence.Id, characterName: displayName(viewedEssence) }} />
+        <EssenceSheetBody
+          data={viewedEssence.Essence}
+          role="player"
+          initialTab={getScreen<TabId>('sheetTab')}
+          onTabChange={(sheetTab) => rememberScreen({ sheetTab })}
+          onChange={(change) => void editEssence(viewedEssence.Id, change)}
+          onEssenceChange={(change) => void changeEssence(viewedEssence.Id, change)}
+          development={{ campaignName: viewedEssence.CampaignName, onRequest: (request) => void requestDevelopment(viewedEssence.Id, request) }}
+          portrait={viewedEssence.Portrait}
+          onPortraitChange={(portrait) => void setPortrait(viewedEssence.Id, portrait)}
+          roller={{ campaignName: viewedEssence.CampaignName, characterId: viewedEssence.Id, characterName: displayName(viewedEssence) }}
+          onReset={async () => {
+            if (!viewedEssence.SheetSource) return { data: viewedEssence.Essence!, message: 'Reset from cached character.' }
+            try {
+              const result = await Promise.race([
+                syncCharacterSheetWithGoogleSheets(viewedEssence.Id),
+                new Promise<never>((_, reject) => window.setTimeout(() => reject(new Error('Sheet refresh timed out.')), 8000)),
+              ])
+              setEssenceSheets((sheets) => sheets.map((sheet) => sheet.Id === result.record.Id ? result.record : sheet))
+              return { data: result.record.Essence!, message: 'Reset from Google Sheets.' }
+            } catch {
+              return { data: viewedEssence.Essence!, message: 'Google Sheets unavailable; loaded cached character.' }
+            }
+          }}
+        />
         <RollToasts ownUserId={currentUser.Id} />
       </div>
     )

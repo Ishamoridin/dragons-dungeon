@@ -26,7 +26,7 @@ import { getScreen, rememberScreen } from '../ScreenState'
 import { SheetArt, SheetEmblem, type ArtKind } from './SheetArt'
 import { ArmourPanel, InjuriesPanel, InventoryPanel } from './EssenceInventory'
 import EssenceTree from './EssenceTree'
-import { EssenceCombatModule, clampCurrent, type CurrentValues, type ResourceKey } from './EssenceCombat'
+import { EssenceCombatModule, clampCurrent, type CombatState, type CurrentValues, type ResourceKey } from './EssenceCombat'
 import AbilityTrackers from './AbilityTrackers'
 import RollButton from './RollButton'
 import { d20Roll, toRoll } from './Roll20'
@@ -572,6 +572,7 @@ export function EssenceSheetBody({
   initialTab,
   onTabChange,
   roller,
+  onReset,
 }: {
   data: EssenceCharacterData
   role?: SheetRole
@@ -590,6 +591,8 @@ export function EssenceSheetBody({
   onTabChange?: (tab: TabId) => void
   // Present when the sheet should offer the big d20 dice roller; rolls land in the campaign's shared roll log.
   roller?: { campaignName: string; characterId: string; characterName: string }
+  // Re-read the linked sheet; callers fall back to their cached character when refresh is unavailable.
+  onReset?: () => Promise<{ data: EssenceCharacterData; message: string }>
 }) {
   const [tab, setTabState] = useState<TabId>(initialTab && TABS.some((item) => item.id === initialTab) ? initialTab : 'basic')
   const setTab = (next: TabId) => { setTabState(next); onTabChange?.(next) }
@@ -620,7 +623,8 @@ export function EssenceSheetBody({
   const [reseroStage, setReseroStage] = useState<ReseroStage | null>(null)
   // Spirit weapons currently summoned; forms such as Stick add armour and bar maxima while wielded.
   const [activeWeapons, setActiveWeapons] = useState<string[]>([])
-  const stats = computeEssenceStats(data, reseroStage, activeWeapons)
+  const [combatState, setCombatState] = useState<CombatState>({ snowballCharges: 0, storedPotential: data.PotentialStored, mastery: data.Mastery, trueHits: 0, nearbyZodiac: 0 })
+  const stats = computeEssenceStats(data, reseroStage, activeWeapons, combatState.storedPotential, combatState.mastery)
   // Techniques tab sections collapse by clicking their titles; the choice is remembered with the rest of the screen.
   const [collapsedPanels, setCollapsedPanels] = useState<string[]>(() => (getScreen<string>('collapsedPanels') ?? '').split(',').filter(Boolean))
   const panelProps = (id: string) => ({
@@ -704,9 +708,12 @@ export function EssenceSheetBody({
         onReseroChange={setReseroStage}
         activeWeapons={activeWeapons}
         onWeaponsChange={setActiveWeapons}
+        combatState={combatState}
+        onCombatStateChange={(patch) => setCombatState((state) => ({ ...state, ...patch }))}
         derived={derived}
         open={combatOpen}
         onClose={() => setCombatOpen(false)}
+        onReset={onReset}
       />
 
       {roller && (
@@ -932,7 +939,7 @@ export function EssenceSheetBody({
       {tab === 'essence' && (
         <>
       <section className="essence-panel essence-zodiac-panel">
-        <h2>Zodiac of {data.Zodiac.Essence} <span className="essence-sub">{data.Zodiac.Name}</span></h2>
+        <h2>Zodiac Mark of the First <span className="essence-sub">{data.Zodiac.Name}</span></h2>
         <div className="essence-zodiac-columns">
           <div>
             <h3>Passive</h3>
@@ -1007,10 +1014,11 @@ export function EssenceSheetBody({
         <>
       <section className="essence-panel">
         <h2>Notes</h2>
-        {data.Notes.map((note) => (
-          <details className="essence-detail" key={note.Title}>
+        {data.Notes.map((note, index) => (
+          <details className="essence-detail" key={`${index}:${note.Title}`}>
             <summary><strong>{note.Title}</strong></summary>
             <p>{note.Body}</p>
+            <AbilityTrackers abilityKey={`note:${note.Title}#${index}`} sourceText={note.Body} trackers={data.AbilityTrackers?.[`note:${note.Title}#${index}`]} onEdit={isDm ? onEditData : undefined} />
           </details>
         ))}
       </section>
