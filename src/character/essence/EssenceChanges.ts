@@ -1,4 +1,4 @@
-import { computeEssenceStats } from './EssenceSystem'
+import { computeEssenceStats, essenceHoldingName } from './EssenceSystem'
 import { recipeFor, treeNode } from './EssenceTreeData'
 import type { DevelopmentLogEntry, EssenceCharacterData } from './EssenceTypes'
 
@@ -142,13 +142,13 @@ export type EssenceChange =
   // DM only: override the ratio used to refine the named essence on this sheet.
   | { kind: 'recipe'; name: string; cost: number; yield: number }
 
-const holdingFor = (data: EssenceCharacterData, name: string) => data.Essences.find((holding) => holding.Name === name)
+const holdingFor = (data: EssenceCharacterData, name: string) => data.Essences.find((holding) => essenceHoldingName(holding.Name) === essenceHoldingName(name))
 
 // What a refinement would consume and produce for this character.
 export function refinementPlan(data: EssenceCharacterData, name: string, batches = 1) {
   const node = treeNode(name)
   if (!node || node.from.length === 0) return null
-  const recipe = recipeFor(node, data.EssenceRecipes)
+  const recipe = recipeFor(node, data.EssenceRecipes, data.Techniques)
   const inputs = node.from.map((ingredient) => ({ name: ingredient, cost: recipe.Cost * batches, held: holdingFor(data, ingredient)?.Amount ?? 0 }))
   const maxBatches = Math.min(...inputs.map((input) => Math.floor(input.held / recipe.Cost)))
   return { node, recipe, inputs, produced: recipe.Yield * batches, maxBatches }

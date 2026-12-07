@@ -3,7 +3,7 @@
 // Cell addresses follow the workbook layout as of November 2026. Every value read here is recorded with the cell it
 // came from, so the same table drives write-back: essenceCellUpdates() compares an edited character with what the
 // workbook currently says and emits only the cells that differ.
-import { ESSENCE_ATTRIBUTES, ESSENCE_SKILLS, ESSENCE_ZODIACS, RACES, computeEssenceStats, type AttributeGroupId } from './EssenceSystem'
+import { ESSENCE_ATTRIBUTES, ESSENCE_SKILLS, ESSENCE_ZODIACS, RACES, computeEssenceStats, essenceHoldingMarkers, essenceHoldingName, type AttributeGroupId } from './EssenceSystem'
 import type {
   EssenceArmourPiece, EssenceCharacterData, EssenceHolding, EssenceInjury, EssenceInventoryItem, EssenceRace, EssenceResero,
   EssenceSpell, EssenceSpiritWeapon, EssenceStatus, EssenceTechnique, EssenceNote,
@@ -311,7 +311,9 @@ function importEssences(r: SheetReader, warnings: string[]): EssenceHolding[] {
       const amountCell = sheet.rows[row - 1]?.[columnIndex(column.amount)] ?? null
       if (typeof amountCell !== 'number' && !/^\d/.test(text(amountCell))) continue
       const i = holdings.length
-      holdings.push({ Name: label.replace(/\s*\(T\)\s*$/i, '').trim(), Tier: column.tier, Amount: r.num(`Essences.${i}.Amount`, TABS.essences, ref(column.amount, row)), Tempered: /\(T\)/i.test(label) })
+      const imported = { Name: essenceHoldingName(label.replace(/\s*\(T\)\s*$/i, '').trim()), Tempered: /\(T(?:\s*-\s*[DHB])?\)/i.test(label) }
+      const Markers = essenceHoldingMarkers({ ...imported, Name: label })
+      holdings.push({ ...imported, Tier: column.tier, Amount: r.num(`Essences.${i}.Amount`, TABS.essences, ref(column.amount, row)), Markers })
     }
   }
   return holdings
@@ -416,12 +418,30 @@ function importNotes(r: SheetReader, warnings: string[]): { Zodiac: EssenceChara
   const Notes: EssenceNote[] = []
   const zodiacLabel = text(r.raw(tab, 'E1'))
   const essenceName = /zodiac of (\w+)/i.exec(zodiacLabel)?.[1] ?? ''
-  const fontLabel = (r.sheet(TABS.essences)?.rows ?? []).flat().map(text).find((value) => /zodiac font/i.test(value)) ?? ''
-  const fontMatch = /\((\w+)\s*-\s*(\w+)\)/.exec(fontLabel)
-  const known = ESSENCE_ZODIACS.find((zodiac) => zodiac.Essence.toLowerCase() === (fontMatch?.[2] ?? essenceName).toLowerCase())
+  const essenceRows = r.sheet(TABS.essences)?.rows ?? []
+  const fontRowIndex = essenceRows.findIndex((row) => row.some((value) => /\b(?:zodiac|outsider|sovereign)\s+font\b/i.test(text(value))))
+  const fontRow = essenceRows[fontRowIndex] ?? []
+  const fontLabel = fontRow.map(text).find((value) => /\b(?:zodiac|outsider|sovereign)\s+font\b/i.test(value)) ?? ''
+  const fontKindMatch = /\b(zodiac|outsider|sovereign)\s+font\b/i.exec(fontLabel)
+  const fontDefinition = /\(([^)]+)\)/.exec(fontLabel)?.[1] ?? ''
+  const fontParts = fontDefinition.split(/\s*[-\/]\s*/).map((part) => part.trim()).filter(Boolean)
+  const fontEssenceName = fontParts.length > 1 ? fontParts.at(-1)! : fontDefinition.trim()
+  const fontName = fontParts.length > 1 ? fontParts[0] : ''
+  const rateLabel = text(fontRow[columnIndex('I')])
+  const directRate = /(\d+(?:,\d{3})*(?:\.\d+)?)\s*\/\s*min(?:\(s\))?/i.exec(rateLabel)
+  const fractionalRate = /(\d+(?:\.\d+)?)\s*\/\s*(\d+(?:\.\d+)?)\s*min(?:\(s\))?/i.exec(rateLabel)
+  const FontRatePerMinute = fractionalRate
+    ? Number(fractionalRate[1]) / Number(fractionalRate[2])
+    : directRate
+      ? Number(directRate[1].replace(/,/g, ''))
+      : undefined
+  const known = ESSENCE_ZODIACS.find((zodiac) => zodiac.Essence.toLowerCase() === (fontEssenceName || essenceName).toLowerCase())
+  const FontKind = fontKindMatch?.[1] ? `${fontKindMatch[1][0].toUpperCase()}${fontKindMatch[1].slice(1).toLowerCase()}` as 'Zodiac' | 'Outsider' | 'Sovereign' : undefined
   const Zodiac = {
-    Name: fontMatch?.[1] ?? known?.Name ?? '', Essence: fontMatch?.[2] ?? essenceName ?? known?.Essence ?? '',
+    Name: fontName || known?.Name || '', Essence: fontEssenceName || essenceName || known?.Essence || '',
     Passive: r.text('Zodiac.Passive', tab, 'A2'), Active: r.text('Zodiac.Active', tab, 'M2'),
+    ...(FontKind ? { FontKind } : {}),
+    ...(FontRatePerMinute !== undefined ? { FontRatePerMinute } : {}),
   }
   if (!Zodiac.Name) warnings.push('Could not determine the zodiac animal from the Essences tab; set it in the app.')
   if (!r.sheet(tab)) { warnings.push('No "Other Notes" tab; notes were left empty.'); return { Zodiac, Notes } }

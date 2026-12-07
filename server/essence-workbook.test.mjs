@@ -110,8 +110,10 @@ test('imports equipment, injuries, resero, essences, powers, and notes', () => {
   assert.match(essence.Resero[0].Details, /^On Trigger:\nColour fades\./)
   assert.equal(essence.Resero[2].AlignedEssence, 'None')
   assert.deepEqual(essence.Essences, [
-    { Name: 'Fire', Tier: 1, Amount: 50000, Tempered: true }, { Name: 'Earth', Tier: 1, Amount: 50000, Tempered: true },
-    { Name: 'Steel', Tier: 2, Amount: 107584, Tempered: false }, { Name: 'Magma', Tier: 3, Amount: 5000, Tempered: true },
+    { Name: 'Fire', Tempered: true, Tier: 1, Amount: 50000, Markers: ['T'] },
+    { Name: 'Earth', Tempered: true, Tier: 1, Amount: 50000, Markers: ['T'] },
+    { Name: 'Steel', Tempered: false, Tier: 2, Amount: 107584, Markers: [] },
+    { Name: 'Magma', Tempered: true, Tier: 3, Amount: 5000, Markers: ['T'] },
   ])
   assert.equal(essence.SpiritWeapons.length, 2)
   assert.equal(essence.SpiritWeapons[0].Pact.Name, "Realm's Resurrection")
@@ -125,7 +127,7 @@ test('imports equipment, injuries, resero, essences, powers, and notes', () => {
   assert.equal(essence.Spells[0].Pronunciation, 'Hi-Nah-Wah')
   assert.equal(essence.Spells[1].Uses, 3)
   assert.equal(essence.Spells[2].RequiredUses, 2)
-  assert.deepEqual(essence.Zodiac, { Name: 'Weasel', Essence: 'Ambition', Passive: 'Passive text', Active: 'Active text' })
+  assert.deepEqual(essence.Zodiac, { Name: 'Weasel', Essence: 'Ambition', Passive: 'Passive text', Active: 'Active text', FontKind: 'Zodiac' })
   assert.deepEqual(essence.Notes, [{ Title: 'Realm Boons', Body: 'Boon text' }, { Title: 'Half-Human, Half-Construct', Body: 'Construct text' }])
 })
 

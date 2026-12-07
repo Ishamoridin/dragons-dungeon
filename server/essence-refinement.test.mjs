@@ -18,11 +18,15 @@ const stock = (data, amounts) => {
 
 test('the chart lists the unlisted essences with their ratios', () => {
   assert.deepEqual(treeNode('Dragon').from, ['Magma'])
-  assert.equal(rateLabel(treeNode('Dragon')), '500 → 1')
+  assert.equal(rateLabel(treeNode('Dragon')), '10,000 → 1')
+  assert.deepEqual(recipeFor(treeNode('Dragon'), undefined, [{ Name: 'Tempered By: Dragon' }]), { Cost: 500, Yield: 1 })
+  assert.deepEqual(recipeFor(treeNode('Dragon'), { Dragon: { Cost: 200, Yield: 1 } }, [{ Name: 'Tempered By: Dragon' }]), { Cost: 200, Yield: 1 })
   assert.deepEqual(treeNode('Absolution').from, ['Miracle'])
   assert.equal(rateLabel(treeNode('Absolution')), '50 → 1')
   assert.equal(rateLabel(treeNode('Steel')), '100 + 100 → 1')
-  assert.equal(treeNode('Magma').from.length, 0)
+  assert.equal(treeNode('Magma').tier, 2)
+  assert.deepEqual(treeNode('Magma').from, ['Fire'])
+  assert.equal(rateLabel(treeNode('Magma')), '10,000 → 1')
 })
 
 test('players refine essences by the chart ratio and the change is logged', () => {
@@ -42,6 +46,7 @@ test('players refine essences by the chart ratio and the change is logged', () =
 
 test('refining creates the holding when the sheet does not track the result yet', () => {
   const data = structuredClone(GILES_YAVIN_MEGATRON)
+  data.Techniques.push({ Name: 'Tempered By: Dragon' })
   data.Essences = data.Essences.filter((item) => item.Name !== 'Dragon')
   stock(data, { Magma: 1200 })
   applyEssenceChange(data, { kind: 'refine', name: 'Dragon', batches: 2 }, { name: 'DM', role: 'dm' })

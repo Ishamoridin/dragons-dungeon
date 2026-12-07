@@ -41,9 +41,9 @@ export const TREE_NODES: TreeNode[] = [
   { name: 'Corruption', tier: 2, row: 57, from: ['Evil', 'Order'], cost: 100, color: '#274e13' },
   { name: 'Ambition', tier: 2, row: 61, from: ['Determination', 'Drive'], cost: 100, color: '#990000' },
 
-  // The chart lists Magma above Miracle with no arrow into it; Dragon is refined from it at 500:1.
-  { name: 'Magma', tier: 3, row: 31, from: [], color: '#ff9900' },
-  { name: 'Dragon', tier: 3, row: 33, from: ['Magma'], cost: 500, color: '#cc0000' },
+  // Fire can be concentrated into Magma at 10,000:1. Tempered By: Dragon later changes Magma-to-Dragon to 500:1.
+  { name: 'Magma', tier: 2, row: 31, from: ['Fire'], cost: 10000, color: '#ff9900' },
+  { name: 'Dragon', tier: 3, row: 33, from: ['Magma'], cost: 10000, color: '#cc0000' },
   { name: 'Miracle', tier: 3, row: 35, from: ['Steel', 'Resolve'], cost: 100, color: '#ffff00' },
   { name: 'Magic', tier: 3, row: 43, from: ['Vitality', 'Light'], cost: 100, color: '#ff00ff' },
   { name: 'Improbable', tier: 3, row: 51, from: ['Night', 'Despair'], cost: 100, color: '#a4c2f4' },
@@ -68,9 +68,11 @@ export const combinesInto = (name: string): TreeNode[] => TREE_NODES.filter((nod
 export const defaultRecipe = (node: TreeNode): EssenceRecipe => ({ Cost: node.cost ?? 100, Yield: node.yield ?? 1 })
 
 // The ratio in force for a character: the DM's override when one exists, otherwise the chart's.
-export function recipeFor(node: TreeNode, overrides?: Record<string, EssenceRecipe>): EssenceRecipe {
+export function recipeFor(node: TreeNode, overrides?: Record<string, EssenceRecipe>, techniques: { Name: string }[] = []): EssenceRecipe {
   const override = overrides?.[node.name]
-  return override && override.Cost > 0 && override.Yield > 0 ? override : defaultRecipe(node)
+  if (override && override.Cost > 0 && override.Yield > 0) return override
+  if (node.name === 'Dragon' && techniques.some((technique) => /Tempered By:\s*Dragon/i.test(technique.Name))) return { Cost: 500, Yield: 1 }
+  return defaultRecipe(node)
 }
 
 export function rateLabel(node: TreeNode, recipe: EssenceRecipe = defaultRecipe(node)): string {

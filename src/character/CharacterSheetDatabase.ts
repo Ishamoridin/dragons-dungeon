@@ -60,6 +60,7 @@ export type SheetSource = {
   Fingerprint: string
   // Last entry of the workbook's Changelog tab at the previous sync; null when the workbook has no such tab.
   ChangelogMarker?: string | null
+  ParserVersion?: number
   LastError?: string
   LastErrorAt?: string
 }

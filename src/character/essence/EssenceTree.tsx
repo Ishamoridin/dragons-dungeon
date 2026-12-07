@@ -1,9 +1,12 @@
 import { useState } from 'react'
+import { CalendarPlus } from 'lucide-react'
 import type { EssenceCharacterData, EssenceHolding, EssenceTechnique } from './EssenceTypes'
 import { refinementPlan, type EssenceChange } from './EssenceChanges'
 import { combinesInto, rateLabel, recipeFor, textOn, treeNode, TREE_NODES, type TreeNode } from './EssenceTreeData'
+import { essenceHoldingMarkers, essenceHoldingName } from './EssenceSystem'
 
 const NODES = TREE_NODES
+const FONT_WEEK_MINUTES = 10080
 
 const NODE_W = 172
 const NODE_H = 38
@@ -147,11 +150,12 @@ function EssenceDialog({
   onClose: () => void
 }) {
   const [quantity, setQuantity] = useState<'add' | 'remove' | 'refine' | null>(null)
-  const holding = data.Essences.find((item) => item.Name === node.name)
+  const holding = data.Essences.find((item) => essenceHoldingName(item.Name) === node.name)
   const amount = holding?.Amount ?? 0
-  const into = combinesInto(node.name)
+  const hasHolding = (name: string) => data.Essences.some((holding) => essenceHoldingName(holding.Name) === name)
+  const into = combinesInto(node.name).filter((target) => hasHolding(target.name))
   const notes = temperingNotes(node.name, techniques)
-  const recipe = recipeFor(node, data.EssenceRecipes)
+  const recipe = recipeFor(node, data.EssenceRecipes, techniques)
   const plan = refinementPlan(data, node.name)
   const overridden = Boolean(data.EssenceRecipes?.[node.name])
   const [cost, setCost] = useState(recipe.Cost)
@@ -192,7 +196,7 @@ function EssenceDialog({
           <h3>Combines from</h3>
           {node.from.length === 0 || !plan ? <p className="essence-note">A base essence; it is harvested, cultivated or looted rather than combined.</p> : (
             <>
-              <div className="essence-link-row">{node.from.map(link)}</div>
+              <div className="essence-link-row">{node.from.filter(hasHolding).map(link)}</div>
               <p className="essence-note">Refinement rate {rateLabel(node, recipe)}{overridden ? ' (set by the DM)' : ''}</p>
               <p className="essence-note">
                 {plan.inputs.map((input) => `${input.held.toLocaleString()} ${input.name}`).join(' \u00b7 ')} on hand
@@ -227,7 +231,7 @@ function EssenceDialog({
           {into.length === 0 ? <p className="essence-note">Nothing further.</p> : (
             <>
               <div className="essence-link-row">{into.map((target) => link(target.name))}</div>
-              {into.map((target) => <p className="essence-note" key={target.name}>{target.from.join(' + ')} makes {target.name} ({rateLabel(target, recipeFor(target, data.EssenceRecipes))})</p>)}
+              {into.map((target) => <p className="essence-note" key={target.name}>{target.from.join(' + ')} makes {target.name} ({rateLabel(target, recipeFor(target, data.EssenceRecipes, techniques))})</p>)}
             </>
           )}
         </div>
@@ -280,15 +284,30 @@ export default function EssenceTree({
   const holdings: EssenceHolding[] = data.Essences
   const techniques = data.Techniques
   const [selected, setSelected] = useState<string | null>(null)
-  const held = new Map(holdings.map((holding) => [holding.Name, holding]))
-  const edges = NODES.flatMap((child) => child.from.map((name) => ({ parent: byName.get(name)!, child })))
-  const selectedNode = selected ? byName.get(selected) : undefined
+  const held = new Map(holdings.map((holding) => [essenceHoldingName(holding.Name), holding]))
+  const visibleNodes = NODES.filter((node) => held.has(node.name))
+  const edges = visibleNodes.flatMap((child) => child.from.filter((name) => held.has(name)).map((name) => ({ parent: byName.get(name)!, child })))
+  const selectedNode = selected && held.has(selected) ? byName.get(selected) : undefined
+  const fontHolding = data.Zodiac.Essence ? held.get(essenceHoldingName(data.Zodiac.Essence)) : undefined
+  const fontRatePerMinute = data.Zodiac.FontRatePerMinute ?? 0.1
+  const fontWeekProduction = Math.round(FONT_WEEK_MINUTES * fontRatePerMinute)
 
   return (
     <section className="essence-panel essence-tree-panel">
-      <h2>Essences</h2>
+      <div className="essence-tree-title-row">
+        <h2>Essences</h2>
+        {onChange && fontHolding && data.Zodiac.FontKind && <button
+          type="button"
+          className="essence-font-production"
+          title={`${data.Zodiac.FontKind} Font: ${data.Zodiac.Essence}\nFont rate: ${fontRatePerMinute} per minute\n10,080 minutes × ${fontRatePerMinute} = ${fontWeekProduction.toLocaleString()}`}
+          onClick={() => onChange({ name: essenceHoldingName(fontHolding.Name), delta: fontWeekProduction, note: `One week of ${data.Zodiac.Essence} font production at ${fontRatePerMinute} per minute` })}
+        >
+          <CalendarPlus size={16} aria-hidden="true" />
+          <span>Add 1 week <small>{data.Zodiac.Essence} · +{fontWeekProduction.toLocaleString()}</small></span>
+        </button>}
+      </div>
       <p className="essence-note">
-        Refinement combines 100 of two essences into 1 of the next tier; Light also refines into Violation at 200:1, Magma into Dragon at 500:1, Miracle into Absolution at 50:1, and Harmony converts to Breach at 1:1. Open an essence to refine it from what you hold{role === 'dm' ? ' or to change its ratio for this character' : ''}. T marks a Tempered essence.
+        Refinement combines 100 of two essences into 1 of the next tier; 10,000 Fire refines into 1 Magma, Magma refines into Dragon normally at 10,000:1 (500:1 with Tempered By: Dragon), Miracle into Absolution at 50:1, and Harmony converts to Breach at 1:1. Open an essence to refine it from what you hold{role === 'dm' ? ' or to change its ratio for this character' : ''}. T marks a Tempered essence.
       </p>
       <div className="essence-tree-scroll">
         <div className="essence-tree-heads" style={{ width: WIDTH }}>
@@ -301,21 +320,27 @@ export default function EssenceTree({
             ))}
           </svg>
           <ul className="essence-tree-nodes">
-            {NODES.map((node) => {
+            {visibleNodes.map((node) => {
               const holding = held.get(node.name)
               const amount = holding?.Amount ?? 0
+              const markers = holding ? essenceHoldingMarkers(holding) : []
               return (
                 <li key={node.name} style={{ left: left(node), top: top(node), width: NODE_W, height: NODE_H }}>
                   <button
                     type="button"
                     className={`essence-node tier-${node.tier}${amount === 0 ? ' empty' : ''}${holding?.Tempered ? ' tempered' : ''}`}
                     style={{ background: node.color, color: textOn(node.color) }}
-                    title={node.from.length > 0 ? `${node.from.join(' + ')} (${rateLabel(node, recipeFor(node, data.EssenceRecipes))})` : 'Base essence'}
-                    aria-label={`${node.name}: ${amount}${holding?.Tempered ? ', tempered' : ''}`}
+                    title={node.from.length > 0 ? `${node.from.join(' + ')} (${rateLabel(node, recipeFor(node, data.EssenceRecipes, techniques))})` : 'Base essence'}
+                    aria-label={`${node.name}: ${amount}${markers.length ? `, sheet markers ${markers.join(', ')}` : ''}`}
                     onClick={() => setSelected(node.name)}
                   >
-                    <strong>{node.name}{holding?.Tempered ? ' \u00b7T' : ''}</strong>
-                    <span>{amount.toLocaleString()}</span>
+                    <span className="essence-node-label">
+                      <strong>{node.name}</strong>
+                      {markers.length > 0 && <span className="essence-node-markers" aria-hidden="true">
+                        {markers.map((marker) => <span className="essence-node-marker" data-marker={marker} key={marker} title={marker}>{marker}</span>)}
+                      </span>}
+                    </span>
+                    <span className="essence-node-amount">{amount.toLocaleString()}</span>
                   </button>
                 </li>
               )

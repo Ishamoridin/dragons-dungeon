@@ -104,6 +104,7 @@ export type EssenceHolding = {
   Tier: 1 | 2 | 3 | 4 | 5
   Amount: number
   Tempered: boolean
+  Markers?: string[]
 }
 
 export type EssenceZodiac = {
@@ -111,6 +112,8 @@ export type EssenceZodiac = {
   Essence: string
   Passive: string
   Active: string
+  FontKind?: 'Zodiac' | 'Outsider' | 'Sovereign'
+  FontRatePerMinute?: number
 }
 
 export type EssenceCharacterData = {

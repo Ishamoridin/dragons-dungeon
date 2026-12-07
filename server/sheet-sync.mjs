@@ -17,6 +17,7 @@ import { announceChange, saveRevision } from './character-history.mjs'
 
 export const SHEET_ACTOR = Object.freeze({ Id: 'system:google-sheets', Username: 'Google Sheets', Role: 'dm' })
 export const DEFAULT_SYNC_INTERVAL_MS = 24 * 60 * 60 * 1000
+const PARSER_VERSION = 3
 
 const fail = (status, message) => Object.assign(new Error(message), { status })
 const fingerprint = (value) => createHash('sha256').update(JSON.stringify(value)).digest('hex')
@@ -107,7 +108,7 @@ export function createSheetSync(db, { sheets = createSheetsClient(), now = () =>
     return {
       Provider: 'google-sheets', SpreadsheetId: spreadsheetId, Url: editUrl(spreadsheetId), Title: workbook.title ?? title, SyncedAt: stamp,
       Fingerprint: essenceForPrint ? fingerprint(mappedEssence(essenceForPrint, appOnlyFields)) : '',
-      ChangelogMarker: marker,
+      ChangelogMarker: marker, ParserVersion: PARSER_VERSION,
     }
   }
 
@@ -172,7 +173,7 @@ export function createSheetSync(db, { sheets = createSheetsClient(), now = () =>
     const warnings = []
 
     // Cheap path: a Changelog tab whose last entry is unchanged means the sheet has not moved since the last sync.
-    if (marker !== null && source.ChangelogMarker !== undefined && marker === source.ChangelogMarker && !appChanged) {
+    if (marker !== null && source.ChangelogMarker !== undefined && marker === source.ChangelogMarker && !appChanged && source.ParserVersion === PARSER_VERSION) {
       const next = await touch(record, { SyncedAt: stamp, LastError: null, LastErrorAt: null })
       return { record: withoutMongoId(next), changed: false, pushed: 0, skipped: true, warnings }
     }
@@ -188,7 +189,7 @@ export function createSheetSync(db, { sheets = createSheetsClient(), now = () =>
       const after = {
         ...withoutMongoId(record), Essence: essence, Name: imported.name || record.Name, Tags: tagsFor(essence),
         PlayerClass: { ...record.PlayerClass, Name: essence.SpiritWeaponCategory || record.PlayerClass?.Name },
-        SheetSource: { ...source, Title: workbook.title ?? source.Title, SyncedAt: stamp, Fingerprint: sheetPrint, ChangelogMarker: marker, LastError: null, LastErrorAt: null },
+        SheetSource: { ...source, Title: workbook.title ?? source.Title, SyncedAt: stamp, Fingerprint: sheetPrint, ChangelogMarker: marker, ParserVersion: PARSER_VERSION, LastError: null, LastErrorAt: null },
         Version: (record.Version ?? 0) + 1, UpdatedAt: new Date(Math.max(now().getTime(), Date.parse(record.UpdatedAt) + 1)).toISOString(),
       }
       await saveRevision(db, { kind: 'characters', before: record, after, actor: SHEET_ACTOR })
@@ -200,7 +201,7 @@ export function createSheetSync(db, { sheets = createSheetsClient(), now = () =>
       // Only the app moved. Push when the host can write; otherwise leave the fingerprint so the next writable sync pushes.
       if (!sheets.canWrite) {
         warnings.push('The API host has no Google service account, so app changes were not written back to the sheet.')
-        const next = await touch(record, { SyncedAt: stamp, ChangelogMarker: marker, LastError: null, LastErrorAt: null })
+        const next = await touch(record, { SyncedAt: stamp, ChangelogMarker: marker, ParserVersion: PARSER_VERSION, LastError: null, LastErrorAt: null })
         return { record: withoutMongoId(next), changed: false, pushed: 0, skipped: false, warnings }
       }
       const updates = m.essenceCellUpdates(workbook, appMapped)
@@ -209,7 +210,7 @@ export function createSheetSync(db, { sheets = createSheetsClient(), now = () =>
         pushed = updates.length
       }
     }
-    const next = await touch(record, { SyncedAt: stamp, ChangelogMarker: marker, Fingerprint: pushed || sheetPrint === appPrint ? appPrint : source.Fingerprint, LastError: null, LastErrorAt: null })
+    const next = await touch(record, { SyncedAt: stamp, ChangelogMarker: marker, ParserVersion: PARSER_VERSION, Fingerprint: pushed || sheetPrint === appPrint ? appPrint : source.Fingerprint, LastError: null, LastErrorAt: null })
     return { record: withoutMongoId(next), changed: false, pushed, skipped: false, warnings }
   }
 
