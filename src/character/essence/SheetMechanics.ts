@@ -24,6 +24,25 @@ const RESERO_ORDER: EssenceResero['Stage'][] = ['Partial', 'First', 'True']
 const EXPLICITLY_HANDLED = /Concentrated Force|Critical Strike|Suffering Strike|Phantom Wield|Tempered by Determination|Tempered by Insight|Tempered By:\s*Fire & Magma|Divine Sign\s*-\s*Body|Snowball:\s*Realised Potential|Snowball:\s*Avalanche|Snowball\s*-\s*Overrun/i
 const SPELL_ONLY_MECHANICS = /Recursive Casting|Recursive Collapse/i
 
+export function sentenceContaining(text: string, index: number): string {
+  const before = text.slice(0, index)
+  const after = text.slice(index)
+  const startBreak = Math.max(before.lastIndexOf('.'), before.lastIndexOf(';'), before.lastIndexOf('\n'))
+  const nextBreak = after.search(/[.;\n]/)
+  const end = nextBreak >= 0 ? index + nextBreak + 1 : text.length
+  return text.slice(startBreak + 1, end).replace(/\s+/g, ' ').trim()
+}
+
+export function focusedTooltip(source: string, text: string, patterns: RegExp[]): string {
+  const excerpts = patterns.flatMap((pattern) => {
+    const flags = pattern.flags.replace(/[gy]/g, '')
+    const global = new RegExp(pattern.source, `${flags}g`)
+    return [...text.matchAll(global)].map((match) => sentenceContaining(text, match.index ?? 0))
+  })
+  const unique = [...new Set(excerpts.filter(Boolean))]
+  return `${source}${unique.length ? `\n\n${unique.join(' ')}` : ''}`
+}
+
 function paragraphAppliesToCharacter(text: string, data: EssenceCharacterData): boolean {
   const categoryRequirement = text.match(/for\s+([^:.]{2,40})\s+wielders?/i)?.[1]?.trim()
   if (categoryRequirement) {
@@ -67,7 +86,7 @@ export function sheetRuleModifiers(data: EssenceCharacterData, activeStage: Esse
       if (progress >= 15 && /Brawl damage[^\n]*\+100/i.test(source.text)) {
         modifiers.push({
           id: `${source.id}:brawl-15`, kind: source.kind, source: source.source, target: 'damageFlat',
-          value: 100, label: '+100 Brawl damage (Mastery 15)', text: source.text, attackMode: 'brawl',
+          value: 100, label: '+100 Brawl damage (Mastery 15)', text: sentenceContaining(source.text, source.text.search(/15\s*-\s*The user's Brawl damage/i)), attackMode: 'brawl',
         })
       }
       continue
@@ -78,7 +97,7 @@ export function sheetRuleModifiers(data: EssenceCharacterData, activeStage: Esse
       const values: Record<EssenceResero['Stage'], number> = { Partial: 50, First: 100, True: 250 }
       modifiers.push({
         id: `${source.id}:resero-stage`, kind: source.kind, source: source.source, target: 'damageFlat',
-        value: values[activeStage], label: `+${values[activeStage]} damage at ${activeStage} Resero`, text: source.text,
+        value: values[activeStage], label: `+${values[activeStage]} damage at ${activeStage} Resero`, text: sentenceContaining(source.text, source.text.search(/for each successive stage of Resero enabled/i)),
       })
       continue
     }
@@ -89,20 +108,21 @@ export function sheetRuleModifiers(data: EssenceCharacterData, activeStage: Esse
       const base = `${source.id}:${paragraphIndex}`
 
       match = text.match(/(?:additional|bonus|extra|deal|deals|add|adds|gain|gains)?\s*\+(\d+(?:\.\d+)?)\s*(?:flat\s*)?damage\b/i)
-      if (match) modifiers.push({ id: `${base}:damage-flat`, kind: source.kind, source: source.source, target: 'damageFlat', value: Number(match[1]), label: `+${match[1]} damage`, text })
+      if (match) modifiers.push({ id: `${base}:damage-flat`, kind: source.kind, source: source.source, target: 'damageFlat', value: Number(match[1]), label: `+${match[1]} damage`, text: sentenceContaining(text, match.index ?? 0) })
 
       match = text.match(/\+(\d+(?:\.\d+)?)\s*%\s*(?:to|additional)?\s*(?:total\s*)?damage|(?:increase|increased|boost|boosted|amplif(?:y|ies|ied))[^.]*?(?:damage[^.]*?)?\+(\d+(?:\.\d+)?)\s*%|(?:increase|increased|boost|boosted|amplif(?:y|ies|ied))[^.]*?damage[^.]*?(\d+(?:\.\d+)?)\s*%/i)
       if (match) {
         const percent = Number(match[1] ?? match[2] ?? match[3])
-        modifiers.push({ id: `${base}:damage-percent`, kind: source.kind, source: source.source, target: 'damageMultiplier', value: 1 + percent / 100, label: `Damage +${percent}%`, text })
+        modifiers.push({ id: `${base}:damage-percent`, kind: source.kind, source: source.source, target: 'damageMultiplier', value: 1 + percent / 100, label: `Damage +${percent}%`, text: sentenceContaining(text, match.index ?? 0) })
       }
 
-      if (/\bdouble(?:d)?\s+(?:(?:the|all|total)\s+)*damage\b/i.test(text)) {
-        modifiers.push({ id: `${base}:damage-double`, kind: source.kind, source: source.source, target: 'damageMultiplier', value: 2, label: 'Damage x2', text })
+      const doubleMatch = /\bdouble(?:d)?\s+(?:(?:the|all|total)\s+)*damage\b/i.exec(text)
+      if (doubleMatch) {
+        modifiers.push({ id: `${base}:damage-double`, kind: source.kind, source: source.source, target: 'damageMultiplier', value: 2, label: 'Damage x2', text: sentenceContaining(text, doubleMatch.index) })
       }
 
       match = text.match(/\b(?:damage|output)[^.]{0,60}?\bx\s*(\d+(?:\.\d+)?)\b/i)
-      if (match) modifiers.push({ id: `${base}:damage-scale`, kind: source.kind, source: source.source, target: 'damageMultiplier', value: Number(match[1]), label: `Damage x${match[1]}`, text })
+      if (match) modifiers.push({ id: `${base}:damage-scale`, kind: source.kind, source: source.source, target: 'damageMultiplier', value: Number(match[1]), label: `Damage x${match[1]}`, text: sentenceContaining(text, match.index ?? 0) })
 
       match = text.match(/([+-])(\d+(?:\.\d+)?)\s+to\s+([a-z][a-z /&,-]*?)\s+(?:to-hit|attack|rolls?|actions?)\b/i)
       if (match) {
@@ -117,7 +137,7 @@ export function sheetRuleModifiers(data: EssenceCharacterData, activeStage: Esse
         const normalizedTargets = [...new Set(targets.map((target) => target === 'defence' ? 'defense' : target === 'social' ? 'spiritual' : target))]
         if (normalizedTargets.length) modifiers.push({
           id: `${base}:to-hit`, kind: source.kind, source: source.source, target: 'toHit', value,
-          label: `${signed(value)} to applicable rolls`, text, rollScope: normalizedTargets[0], rollTargets: normalizedTargets,
+          label: `${signed(value)} to applicable rolls`, text: sentenceContaining(text, match.index ?? 0), rollScope: normalizedTargets[0], rollTargets: normalizedTargets,
           rollType: /\bto-hit\b|\battacks?\b/i.test(text) ? 'attack' : 'all',
         })
       }
@@ -127,7 +147,7 @@ export function sheetRuleModifiers(data: EssenceCharacterData, activeStage: Esse
         const value = Number(`${match[1]}${match[2]}`)
         modifiers.push({
           id: `${base}:skill-attribute-roll`, kind: source.kind, source: source.source, target: 'toHit', value,
-          label: `${signed(value)} to skills and attributes`, text, rollScope: 'skills', rollTargets: ['skills', 'attributes'], rollType: 'all',
+          label: `${signed(value)} to skills and attributes`, text: sentenceContaining(text, match.index ?? 0), rollScope: 'skills', rollTargets: ['skills', 'attributes'], rollType: 'all',
         })
       }
     }

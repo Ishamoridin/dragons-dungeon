@@ -78,6 +78,8 @@ test('Divine Body exposes only the Brawl damage tier reached by current mastery'
   }]
   const at45 = sheetRuleModifiers(character, null).filter((item) => item.source === 'Divine Sign - Body (Risen)')
   assert.deepEqual(at45.map((item) => ({ value: item.value, attackMode: item.attackMode, target: item.target })), [{ value: 100, attackMode: 'brawl', target: 'damageFlat' }])
+  assert.match(at45[0].text, /Brawl damage[^.]*\+100/i)
+  assert.doesNotMatch(at45[0].text, /60 -|90\+|10% bonus damage/i)
 
   character.Notes[0].Body = character.Notes[0].Body.replace('45/100', '14/100')
   assert.equal(sheetRuleModifiers(character, null).some((item) => item.source === 'Divine Sign - Body (Risen)'), false)

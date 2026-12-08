@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { X } from 'lucide-react'
 import RollButton from './RollButton'
 import { d20Roll, toRoll, type Roll } from './Roll20'
-import { sheetRuleModifiers } from './SheetMechanics'
+import { focusedTooltip, sheetRuleModifiers } from './SheetMechanics'
 import type { EssenceDerived } from './EssenceSystem'
 import type { EssenceCharacterData, EssenceSpiritWeapon } from './EssenceTypes'
 
@@ -105,14 +105,21 @@ export default function MeleeDamageModal({
 
   const weaponDetails = source.weapon.Details.replace(/\s+/g, ' ')
   const techniques = data.Techniques.map((technique) => `${technique.Name}\n${technique.Damage}\n${technique.Details}`).join('\n')
-  const techniqueSource = (name: RegExp) => {
+  const techniqueSource = (name: RegExp, patterns: RegExp[]) => {
     const technique = data.Techniques.find((entry) => name.test(`${entry.Name}\n${entry.Damage}\n${entry.Details}`))
-    return technique ? `${technique.Name}\n\n${technique.Details}` : undefined
+    return technique ? focusedTooltip(technique.Name, technique.Details, patterns) : undefined
   }
-  const reseroSource = (stage: string) => {
+  const reseroSource = (stage: string, patterns: RegExp[]) => {
     const definition = data.Resero.find((entry) => entry.Stage === stage)
-    return definition ? `${definition.Stage} Resero: ${definition.Name}\n\n${definition.Details}` : undefined
+    return definition ? focusedTooltip(`${definition.Stage} Resero: ${definition.Name}`, definition.Details, patterns) : undefined
   }
+  const weaponSource = (patterns: RegExp[]) => focusedTooltip(`Spirit Weapon: ${source.weapon.Name}`, source.weapon.Details, patterns)
+  const activeReseroDamageTooltip = stats.reseroActive
+    ? stats.reseroActive.stages.map((stage) => {
+        const patterns = stage === 'Partial' ? [/damage bonus increases[^.\n]*/i] : [/for every 500 potential damage stored[^.\n]*/i]
+        return reseroSource(stage, patterns)
+      }).filter(Boolean).join('\n\n')
+    : undefined
   const chargeDamageMatch = weaponDetails.match(/additional \+(\d+) flat damage/i)
   const chargeDamage = chargeDamageMatch ? Number(chargeDamageMatch[1]) : 0
   const maxChargesMatch = weaponDetails.match(/max(?:imum)? of \+(\d+)/i)
@@ -200,7 +207,7 @@ export default function MeleeDamageModal({
           <div className="melee-to-hit-rolls" aria-label="Melee to-hit options">
             <RollButton roll={d20Roll(`${source.weapon.Name} attack`, `${source.attackLabel} to hit`, source.attackBase + reseroRollBonus + toHitRuleBonus + willpowerBoost)} text={`Roll ${source.attackLabel}`} />
             {source.attackLabel !== 'Brawl' && <RollButton roll={d20Roll(`${source.weapon.Name} brawl`, 'Brawl to hit', stats.brawl + reseroRollBonus + brawlRuleBonus + willpowerBoost)} text="Roll Brawl" />}
-            <label className="melee-willpower-boost" title={determination ? `${determination.Name}\n\n${determination.Details}` : 'Standard Willpower boost: 10 Willpower adds +1 to a roll, maximum +1.'}>
+            <label className="melee-willpower-boost" title={determination ? focusedTooltip(determination.Name, determination.Details, [/spend willpower to add up to[^.\n]*/i, /each \+1 after the first costs[^.\n]*/i]) : 'Standard Willpower boost: 10 Willpower adds +1 to a roll, maximum +1.'}>
               <span>Increase with Willpower</span>
               <input type="number" min="0" max={willpowerBoostCap} step="1" value={willpowerBoost} onChange={(event) => setWillpowerBoost(Math.max(0, Math.min(willpowerBoostCap, event.currentTarget.valueAsNumber || 0)))} />
               <small>{willpowerBoostCost} Willpower · max +{willpowerBoostCap}</small>
@@ -254,20 +261,20 @@ export default function MeleeDamageModal({
             </label>
           </div>}
           <div className="melee-modifier-list">
-            {stats.reseroActive && <label className="melee-modifier-row" title={stats.reseroActive.stages.map(reseroSource).filter(Boolean).join('\n\n---\n\n')}>
-              <input type="checkbox" checked={resero.enabled} title={reseroSource(stats.reseroActive.stage)} onChange={(event) => set(setResero, resero, { enabled: event.currentTarget.checked })} />
+            {stats.reseroActive && <label className="melee-modifier-row" title={activeReseroDamageTooltip}>
+              <input type="checkbox" checked={resero.enabled} title={activeReseroDamageTooltip} onChange={(event) => set(setResero, resero, { enabled: event.currentTarget.checked })} />
               <span><strong>{stats.reseroActive.stage} inherited damage</strong><small>{[
                 partialDamageBonus ? `Partial ${signed(partialDamageBonus)}` : '',
                 firstDamageBonus ? `First ${signed(firstDamageBonus)}` : '',
               ].filter(Boolean).join(' · ')} · Essence trait applies only to {stats.reseroActive.stage}</small></span>
               <span className="melee-value"><strong>{signed(resero.value)}</strong><small>flat</small></span>
             </label>}
-            {hasPotential && <div className="melee-state-action" title={reseroSource('First')}>
-              <input type="checkbox" checked={releasePotential} title={reseroSource('First')} onChange={(event) => setReleasePotential(event.currentTarget.checked)} />
+            {hasPotential && <div className="melee-state-action" title={reseroSource('First', [/all potential damage can be released[^.\n]*/i])}>
+              <input type="checkbox" checked={releasePotential} title={reseroSource('First', [/all potential damage can be released[^.\n]*/i])} onChange={(event) => setReleasePotential(event.currentTarget.checked)} />
               <span><strong>Release Potential</strong><small>{combatState.storedPotential} stored · {Math.floor(combatState.storedPotential / stats.resero.potentialDivisor)} flat damage at /{stats.resero.potentialDivisor}</small></span>
             </div>}
-            {stats.reseroActive?.stage === 'True' && <label className="melee-modifier-row" title={reseroSource('True')}>
-              <input type="checkbox" checked={trueHits > 0} title={reseroSource('True')} onChange={(event) => onCombatStateChange({ trueHits: event.currentTarget.checked ? 1 : 0 })} />
+            {stats.reseroActive?.stage === 'True' && <label className="melee-modifier-row" title={reseroSource('True', [/every attack successfully landed[^.\n]*/i, /capping at \+10 to all to-hit attempts/i])}>
+              <input type="checkbox" checked={trueHits > 0} title={reseroSource('True', [/every attack successfully landed[^.\n]*/i, /capping at \+10 to all to-hit attempts/i])} onChange={(event) => onCombatStateChange({ trueHits: event.currentTarget.checked ? 1 : 0 })} />
               <span><strong>True Resero attack chain</strong><small>+1 to all to-hit rolls per successful attack, up to +10</small></span>
               <span className="melee-value"><input type="number" min="0" max="10" step="1" value={trueHits} onChange={(event) => onCombatStateChange({ trueHits: Math.max(0, Math.min(10, event.currentTarget.valueAsNumber || 0)) })} /><small>hits</small></span>
             </label>}
@@ -293,8 +300,8 @@ export default function MeleeDamageModal({
             <input type="number" min="0" step="1" value={combatState.snowballCharges} onChange={(event) => onCombatStateChange({ snowballCharges: Math.max(0, Math.floor(event.currentTarget.valueAsNumber || 0)) })} />
             <small>current charges</small>
           </label>
-          {chargeDamage > 0 && <div className="melee-state-action" title={`Source: ${source.weapon.Name}\n\n${source.weapon.Details}`}>
-            <input type="checkbox" checked={charges.enabled} title={`Source: ${source.weapon.Name}`} onChange={(event) => set(setCharges, charges, { enabled: event.currentTarget.checked })} />
+          {chargeDamage > 0 && <div className="melee-state-action" title={weaponSource([/charges can be used[^.\n]*additional \+\d+ flat damage/i, /for every (?:attack )?countered[^.\n]*/i])}>
+            <input type="checkbox" checked={charges.enabled} title={weaponSource([/charges can be used[^.\n]*additional \+\d+ flat damage/i])} onChange={(event) => set(setCharges, charges, { enabled: event.currentTarget.checked })} />
             <span><strong>Apply charges</strong><small>{signed(chargeDamage)} damage each, max {maxCharges} per strike</small></span>
             <input type="number" min="0" max={Math.min(maxCharges, combatState.snowballCharges)} step="1" value={charges.value} aria-label="Snowball charges applied to attack" onChange={(event) => set(setCharges, charges, { value: Math.max(0, Math.min(maxCharges, combatState.snowballCharges, event.currentTarget.valueAsNumber || 0)) })} />
           </div>}
@@ -312,28 +319,28 @@ export default function MeleeDamageModal({
         <section className="melee-modifier-section" aria-labelledby="sheet-modifiers-title">
           <h3 id="sheet-modifiers-title">Sheet modifiers</h3>
           <div className="melee-modifier-list">
-            {tileDamage > 0 && <label className="melee-modifier-row" title={`Source: ${source.weapon.Name}\n\n${source.weapon.Details}`}>
-              <input type="checkbox" checked={tiles.enabled} title={`Source: ${source.weapon.Name}`} onChange={(event) => set(setTiles, tiles, { enabled: event.currentTarget.checked })} />
+            {tileDamage > 0 && <label className="melee-modifier-row" title={weaponSource([/dealing \+\d+ damage for every tile[^.\n]*/i])}>
+              <input type="checkbox" checked={tiles.enabled} title={weaponSource([/dealing \+\d+ damage for every tile[^.\n]*/i])} onChange={(event) => set(setTiles, tiles, { enabled: event.currentTarget.checked })} />
               <span><strong>Extension distance</strong><small>{signed(tileDamage)} damage for every crossed tile</small></span>
               <span className="melee-value"><input type="number" min="0" max="10" step="1" value={tiles.value} onChange={(event) => set(setTiles, tiles, { value: Math.max(0, event.currentTarget.valueAsNumber || 0) })} /><small>tiles</small></span>
             </label>}
-            {targetDamage > 0 && <label className="melee-modifier-row" title={`Source: ${source.weapon.Name}\n\n${source.weapon.Details}`}>
-              <input type="checkbox" checked={extraTargets.enabled} title={`Source: ${source.weapon.Name}`} onChange={(event) => set(setExtraTargets, extraTargets, { enabled: event.currentTarget.checked })} />
+            {targetDamage > 0 && <label className="melee-modifier-row" title={weaponSource([/every additional target hit[^.\n]*stacking \+\d+ damage/i])}>
+              <input type="checkbox" checked={extraTargets.enabled} title={weaponSource([/every additional target hit[^.\n]*stacking \+\d+ damage/i])} onChange={(event) => set(setExtraTargets, extraTargets, { enabled: event.currentTarget.checked })} />
               <span><strong>Additional targets</strong><small>{signed(targetDamage)} stacking damage after the first target</small></span>
               <span className="melee-value"><input type="number" min="0" step="1" value={extraTargets.value} onChange={(event) => set(setExtraTargets, extraTargets, { value: Math.max(0, event.currentTarget.valueAsNumber || 0) })} /><small>targets</small></span>
             </label>}
-            {has(techniques, /Concentrated Force/i) && <ModifierCheck checked={concentrated} onChange={setConcentrated} title="Concentrated Force" detail="Spirit weapon damage x1.5" source={techniqueSource(/Concentrated Force/i)} />}
-            {has(techniques, /Critical Strike/i) && <ModifierCheck checked={critical} onChange={setCritical} title="Critical Strike" detail="Counter-attack damage x2" source={techniqueSource(/Critical Strike/i)} />}
-            {hasSuffering && <ModifierCheck checked={suffering} onChange={setSuffering} title="Suffering Strike" detail="Damage +50%" source={techniqueSource(/Suffering Strike/i)} />}
-            {hasSuffering && suffering && <label className="melee-modifier-row" title={techniqueSource(/Suffering Strike/i)}>
-              <input type="checkbox" checked={sufferingEscalation.enabled} title={techniqueSource(/Suffering Strike/i)} onChange={(event) => set(setSufferingEscalation, sufferingEscalation, { enabled: event.currentTarget.checked })} />
+            {has(techniques, /Concentrated Force/i) && <ModifierCheck checked={concentrated} onChange={setConcentrated} title="Concentrated Force" detail="Spirit weapon damage x1.5" source={techniqueSource(/Concentrated Force/i, [/amplifies the damage dealt by his spirit weapon by 1\.5x/i])} />}
+            {has(techniques, /Critical Strike/i) && <ModifierCheck checked={critical} onChange={setCritical} title="Critical Strike" detail="Counter-attack damage x2" source={techniqueSource(/Critical Strike/i, [/deal double damage during counter-attacks/i])} />}
+            {hasSuffering && <ModifierCheck checked={suffering} onChange={setSuffering} title="Suffering Strike" detail="Damage +50%" source={techniqueSource(/Suffering Strike/i, [/damage[^.\n]*\+50% for 1d2 turns/i])} />}
+            {hasSuffering && suffering && <label className="melee-modifier-row" title={techniqueSource(/Suffering Strike/i, [/increase the total damage of the next suffering strike by 50%/i])}>
+              <input type="checkbox" checked={sufferingEscalation.enabled} title={techniqueSource(/Suffering Strike/i, [/increase the total damage of the next suffering strike by 50%/i])} onChange={(event) => set(setSufferingEscalation, sufferingEscalation, { enabled: event.currentTarget.checked })} />
               <span><strong>Suffering Strike escalation</strong><small>Additional +50% for each triggered counter</small></span>
               <span className="melee-value"><input type="number" min="0" step="1" value={sufferingEscalation.value} onChange={(event) => set(setSufferingEscalation, sufferingEscalation, { value: Math.max(0, event.currentTarget.valueAsNumber || 0) })} /><small>triggers</small></span>
             </label>}
-            {has(techniques, /Tempered By: Fire & Magma/i) && <ModifierCheck checked={fireMagma} onChange={setFireMagma} title="Fire & Magma tempering" detail="Spend 250 Willpower for +50% on a Rei- or Reiryoku-based attack" source={techniqueSource(/Tempered By: Fire & Magma/i)} />}
-            {dragonApplies && <ModifierCheck checked={dragonRoll} onChange={setDragonRoll} title="Dragon damage roll" detail="Spend 50 Willpower to replace hand-to-hand damage with 1d500+100" source={techniqueSource(/Tempered By: Dragon/i)} />}
-            {hasPhantom && <label className="melee-modifier-row" title={techniqueSource(/Phantom Wield/i)}>
-              <input type="checkbox" checked={phantomSwings.enabled} title={techniqueSource(/Phantom Wield/i)} onChange={(event) => set(setPhantomSwings, phantomSwings, { enabled: event.currentTarget.checked })} />
+            {has(techniques, /Tempered By: Fire & Magma/i) && <ModifierCheck checked={fireMagma} onChange={setFireMagma} title="Fire & Magma tempering" detail="Spend 250 Willpower for +50% on a Rei- or Reiryoku-based attack" source={techniqueSource(/Tempered By: Fire & Magma/i, [/spend 250 willpower[^.\n]*increase the output[^.\n]*50%/i])} />}
+            {dragonApplies && <ModifierCheck checked={dragonRoll} onChange={setDragonRoll} title="Dragon damage roll" detail="Spend 50 Willpower to replace hand-to-hand damage with 1d500+100" source={techniqueSource(/Tempered By: Dragon/i, [/for 50 willpower[^.\n]*1d500\+100/i])} />}
+            {hasPhantom && <label className="melee-modifier-row" title={techniqueSource(/Phantom Wield/i, [/damage x1-4/i, /for every 100 reiryoku paid[^.\n]*strike with an unequiped spirit weapon/i])}>
+              <input type="checkbox" checked={phantomSwings.enabled} title={techniqueSource(/Phantom Wield/i, [/damage x1-4/i, /for every 100 reiryoku paid[^.\n]*strike with an unequiped spirit weapon/i])} onChange={(event) => set(setPhantomSwings, phantomSwings, { enabled: event.currentTarget.checked })} />
               <span><strong>Phantom Wield</strong><small>Combine 1-4 Spirit Weapon swings</small></span>
               <span className="melee-value"><input type="number" min="1" max="4" step="1" value={phantomSwings.value} onChange={(event) => set(setPhantomSwings, phantomSwings, { value: Math.max(1, Math.min(4, event.currentTarget.valueAsNumber || 1)) })} /><small>swings</small></span>
             </label>}
