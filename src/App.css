@@ -4784,9 +4784,14 @@ h1 {
 }
 
 .melee-damage-modal {
+  box-sizing: border-box;
   width: min(760px, calc(100vw - 32px));
-  max-height: min(90vh, 880px);
+  max-height: min(calc(100dvh - 32px), 880px);
+  overflow-x: hidden;
   overflow-y: auto;
+  padding-bottom: 24px;
+  scroll-padding-bottom: 24px;
+  scrollbar-gutter: stable;
 }
 
 .melee-damage-source {
@@ -4977,6 +4982,30 @@ h1 {
 
 .melee-to-hit-rolls small {
   margin-left: auto;
+}
+
+.melee-boost-cost {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 12px;
+  border: 1px solid var(--skin-border, rgba(255, 255, 255, 0.16));
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--skin-accent, #8967ff) 8%, transparent);
+  cursor: help;
+}
+
+.melee-boost-cost > span,
+.melee-boost-cost small {
+  color: var(--skin-muted, #aaa3b4);
+  font-size: 0.72rem;
+}
+
+.melee-boost-cost strong {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  text-align: right;
 }
 
 .melee-damage-result {

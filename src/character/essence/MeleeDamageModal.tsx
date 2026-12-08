@@ -71,7 +71,7 @@ export default function MeleeDamageModal({
   const [tiles, setTiles] = useState<Toggle>(toggle(1))
   const [extraTargets, setExtraTargets] = useState<Toggle>(toggle(1))
   const [releasePotential, setReleasePotential] = useState(false)
-  const [phantomSwings, setPhantomSwings] = useState<Toggle>(toggle(1))
+  const [pounceTiles, setPounceTiles] = useState(0)
   const [sufferingEscalation, setSufferingEscalation] = useState<Toggle>(toggle(0))
   const [concentrated, setConcentrated] = useState(false)
   const [critical, setCritical] = useState(false)
@@ -84,7 +84,9 @@ export default function MeleeDamageModal({
     [data, stats.reseroActive?.stage],
   )
   const isReseroRule = (rule: (typeof detectedRules)[number]) => rule.kind === 'Resero' || /\bresero\b/i.test(`${rule.source}\n${rule.text}`)
-  const isPassiveRule = (rule: (typeof detectedRules)[number]) => /^Refined Handling$/i.test(rule.source) || /^Divine Sign - Body \(Risen\)$/i.test(rule.source)
+  const isPassiveRule = (rule: (typeof detectedRules)[number]) => /^Refined Handling$/i.test(rule.source)
+    || /^Divine Sign - Body \(Risen\)$/i.test(rule.source)
+    || (/^Tempered by Beast$/i.test(rule.source) && rule.target === 'toHit')
   const reseroRules = detectedRules.filter(isReseroRule)
   const passiveRules = detectedRules.filter(isPassiveRule)
   const toggleableReseroRules = reseroRules.filter((rule) => !isPassiveRule(rule))
@@ -94,7 +96,10 @@ export default function MeleeDamageModal({
     setting: isPassiveRule(rule) ? { enabled: true, value: rule.value } : ruleSettings[rule.id] ?? toggle(rule.value),
   }))
   const toHitRuleBonusFor = (mode: 'brawl' | 'weaponry') => activeRules
-    .filter(({ rule, setting }) => setting.enabled && rule.target === 'toHit' && (!rule.rollScope || rule.rollScope === 'all' || rule.rollScope === 'physical' || rule.rollScope === mode))
+    .filter(({ rule, setting }) => setting.enabled && rule.target === 'toHit' && (
+      !rule.rollScope || rule.rollScope === 'all' || rule.rollScope === 'physical' || rule.rollScope === mode
+      || (mode === 'brawl' && rule.rollTargets?.includes('strength'))
+    ))
     .reduce((total, { setting }) => total + setting.value, 0)
   const brawlRuleBonus = toHitRuleBonusFor('brawl')
   const attackMode = sourceId && sources.find((item) => item.id === sourceId)?.attackLabel === 'Weaponry' ? 'weaponry' : 'brawl'
@@ -130,8 +135,8 @@ export default function MeleeDamageModal({
   const targetDamage = targetDamageMatch ? Number(targetDamageMatch[1]) : 0
   const hasPotential = inheritedReseroStages.includes('First')
     && /potential damage.*\/4|potential damage.*released/i.test(data.Resero.map((stage) => stage.Details).join('\n'))
-  const hasPhantom = has(techniques, /Phantom Wield/i)
   const hasSuffering = has(techniques, /Suffering Strike/i)
+  const hasPounce = has(techniques, /Tempered by Beast/i)
   const determination = data.Techniques.find((technique) => /Tempered by Determination/i.test(technique.Name))
   const willpowerBoostCap = determination ? 3 : 1
   const willpowerBoostCost = willpowerBoost === 0 ? 0 : 10 + Math.max(0, willpowerBoost - 1) * 100
@@ -159,7 +164,7 @@ export default function MeleeDamageModal({
     ...(critical ? [2] : []),
     ...(suffering ? [1.5 + Math.max(0, sufferingEscalation.enabled ? sufferingEscalation.value : 0) * 0.5] : []),
     ...(fireMagma ? [1.5] : []),
-    ...(phantomSwings.enabled ? [phantomSwings.value] : []),
+    ...(pounceTiles > 0 ? [1 + pounceTiles * 0.05] : []),
     ...activeRules.filter(({ rule, setting }) => setting.enabled && rule.target === 'damageMultiplier').map(({ setting }) => setting.value),
     ...(customPercent.enabled ? [1 + customPercent.value / 100] : []),
   ]
@@ -178,6 +183,20 @@ export default function MeleeDamageModal({
     ? dragonRoll ? 600 : Math.max(baseMaximum ?? 100, 100)
     : baseMaximum
   const maximum = adjustedBaseMaximum === null ? null : multipliers.reduce((value, multiplier) => value * multiplier, adjustedBaseMaximum + (baseAndFlat ?? 0))
+  const costParts: { source: string; reiryoku?: number; willpower?: number; detail: string }[] = [
+    ...(willpowerBoostCost ? [{ source: 'Increase with Willpower', willpower: willpowerBoostCost, detail: `+${willpowerBoost} to this roll` }] : []),
+    ...(pounceTiles > 0 ? [{ source: 'Tempered by Beast: Pounce', willpower: pounceTiles * 20, detail: `${pounceTiles} tiles at 20 Willpower per tile` }] : []),
+    ...(concentrated ? [{ source: 'Concentrated Force', reiryoku: 100, willpower: 50, detail: 'Strike amplification' }] : []),
+    ...(critical ? [{ source: 'Critical Strike', reiryoku: 100, detail: 'Counter-attack amplification' }] : []),
+    ...(suffering ? [{ source: 'Suffering Strike', reiryoku: 150, detail: 'One use' }] : []),
+    ...(fireMagma ? [{ source: 'Tempered By: Fire & Magma', willpower: 250, detail: '+50% output' }] : []),
+    ...(dragonRoll ? [{ source: 'Tempered By: Dragon', willpower: 50, detail: '1d500+100 hand-to-hand roll' }] : []),
+  ]
+  const totalReiryokuCost = costParts.reduce((total, part) => total + (part.reiryoku ?? 0), 0)
+  const totalWillpowerCost = costParts.reduce((total, part) => total + (part.willpower ?? 0), 0)
+  const costTooltip = costParts.length
+    ? costParts.map((part) => `${part.source}: ${[part.reiryoku ? `${part.reiryoku} Reiryoku` : '', part.willpower ? `${part.willpower} Willpower` : ''].filter(Boolean).join(' + ')} (${part.detail})`).join('\n')
+    : 'No selected boost has a listed resource cost.'
   const set = (setter: (next: Toggle) => void, current: Toggle, patch: Partial<Toggle>) => setter({ ...current, ...patch })
 
   return (
@@ -217,6 +236,12 @@ export default function MeleeDamageModal({
               trueRollBonus ? `True: +${trueRollBonus} from ${trueHits} successful attacks` : '',
             ].filter(Boolean).join(' · ') || 'No Resero to-hit bonus active'}</small>
           </div>
+        </div>
+
+        <div className="melee-boost-cost" aria-label="Total boost cost" title={costTooltip}>
+          <span>Total boost cost</span>
+          <strong>{totalReiryokuCost} Reiryoku · {totalWillpowerCost} Willpower</strong>
+          <small>{costParts.length} selected cost source{costParts.length === 1 ? '' : 's'}</small>
         </div>
 
         <section className="melee-resero-section" aria-labelledby="melee-resero-title">
@@ -339,10 +364,10 @@ export default function MeleeDamageModal({
             </label>}
             {has(techniques, /Tempered By: Fire & Magma/i) && <ModifierCheck checked={fireMagma} onChange={setFireMagma} title="Fire & Magma tempering" detail="Spend 250 Willpower for +50% on a Rei- or Reiryoku-based attack" source={techniqueSource(/Tempered By: Fire & Magma/i, [/spend 250 willpower[^.\n]*increase the output[^.\n]*50%/i])} />}
             {dragonApplies && <ModifierCheck checked={dragonRoll} onChange={setDragonRoll} title="Dragon damage roll" detail="Spend 50 Willpower to replace hand-to-hand damage with 1d500+100" source={techniqueSource(/Tempered By: Dragon/i, [/for 50 willpower[^.\n]*1d500\+100/i])} />}
-            {hasPhantom && <label className="melee-modifier-row" title={techniqueSource(/Phantom Wield/i, [/damage x1-4/i, /for every 100 reiryoku paid[^.\n]*strike with an unequiped spirit weapon/i])}>
-              <input type="checkbox" checked={phantomSwings.enabled} title={techniqueSource(/Phantom Wield/i, [/damage x1-4/i, /for every 100 reiryoku paid[^.\n]*strike with an unequiped spirit weapon/i])} onChange={(event) => set(setPhantomSwings, phantomSwings, { enabled: event.currentTarget.checked })} />
-              <span><strong>Phantom Wield</strong><small>Combine 1-4 Spirit Weapon swings</small></span>
-              <span className="melee-value"><input type="number" min="1" max="4" step="1" value={phantomSwings.value} onChange={(event) => set(setPhantomSwings, phantomSwings, { value: Math.max(1, Math.min(4, event.currentTarget.valueAsNumber || 1)) })} /><small>swings</small></span>
+            {hasPounce && <label className="melee-modifier-row" title={techniqueSource(/Tempered by Beast/i, [/pounce for a minor action[^.\n]*/i, /\+5% damage per tile crossed[^.\n]*/i, /costing 10 willpower per tile[^.\n]*/i])}>
+              <span><strong>Pounce distance</strong><small>+5% damage per tile · 20 Willpower per tile</small></span>
+              <span className="melee-value"><input type="number" min="0" max="10" step="1" value={pounceTiles} onChange={(event) => setPounceTiles(Math.max(0, Math.min(10, Math.floor(event.currentTarget.valueAsNumber || 0))))} /><small>tiles</small></span>
+              <span className="melee-modifier-state">{pounceTiles > 0 ? `+${pounceTiles * 5}%` : 'Off'}</span>
             </label>}
           </div>
         </section>

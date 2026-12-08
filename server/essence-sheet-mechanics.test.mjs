@@ -71,6 +71,19 @@ test('Brawl Mod roll modifiers distinguish Brawl, Physical, Weaponry and all-rol
   assert.equal(rollModifiersFor(exact, { name: 'Brawl', group: 'physical', aliases: ['skill'] }).reduce((sum, item) => sum + item.value, 0), 3)
 })
 
+test('Tempered by Beast contributes its Strength bonus as a passive rule without a separate pounce multiplier', () => {
+  const beastCharacter = structuredClone(character)
+  beastCharacter.Techniques = [{
+    Name: 'Tempered by Beast', MinReiryoku: 'Passive', MaxReiryoku: 'Passive', MinSkill: '', DC: '', Action: 'Passive', Range: '',
+    Damage: '', Details: 'Granting them a +1 to all Strength and Constitution rolls. A pounce deals +5% damage per tile crossed.',
+  }]
+  beastCharacter.Notes = []
+  const rules = sheetRuleModifiers(beastCharacter, null)
+  assert.deepEqual(rules.map((rule) => ({ target: rule.target, value: rule.value, targets: rule.rollTargets })), [
+    { target: 'toHit', value: 1, targets: ['strength', 'constitution'] },
+  ])
+})
+
 test('Divine Body exposes only the Brawl damage tier reached by current mastery', () => {
   character.Notes = [{
     Title: 'Divine Sign - Body (Risen)',

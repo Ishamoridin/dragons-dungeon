@@ -21,7 +21,7 @@ type RuleSource = { id: string; kind: SheetRuleSourceKind; source: string; text:
 const slug = (text: string) => text.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')
 const signed = (value: number) => value >= 0 ? `+${value}` : String(value)
 const RESERO_ORDER: EssenceResero['Stage'][] = ['Partial', 'First', 'True']
-const EXPLICITLY_HANDLED = /Concentrated Force|Critical Strike|Suffering Strike|Phantom Wield|Tempered by Determination|Tempered by Insight|Tempered By:\s*Fire & Magma|Divine Sign\s*-\s*Body|Snowball:\s*Realised Potential|Snowball:\s*Avalanche|Snowball\s*-\s*Overrun/i
+const EXPLICITLY_HANDLED = /Concentrated Force|Critical Strike|Suffering Strike|Phantom Wield|Tempered by Beast|Tempered by Determination|Tempered by Insight|Tempered By:\s*Fire & Magma|Divine Sign\s*-\s*Body|Snowball:\s*Realised Potential|Snowball:\s*Avalanche|Snowball\s*-\s*Overrun/i
 const SPELL_ONLY_MECHANICS = /Recursive Casting|Recursive Collapse/i
 
 export function sentenceContaining(text: string, index: number): string {
@@ -81,6 +81,15 @@ export function sheetRuleModifiers(data: EssenceCharacterData, activeStage: Esse
   const activeIndex = activeStage ? RESERO_ORDER.indexOf(activeStage) : -1
   for (const source of sheetRuleSources(data)) {
     if (source.kind === 'Resero' && (!source.stage || RESERO_ORDER.indexOf(source.stage) > activeIndex)) continue
+    if (/^Tempered by Beast$/i.test(source.source)) {
+      const match = /\+(\d+)\s+to\s+all\s+Strength\s+and\s+Constitution\s+rolls/i.exec(source.text)
+      if (match) modifiers.push({
+        id: `${source.id}:strength-rolls`, kind: source.kind, source: source.source, target: 'toHit',
+        value: Number(match[1]), label: `+${match[1]} to Strength and Constitution rolls`,
+        text: sentenceContaining(source.text, match.index), rollScope: 'strength', rollTargets: ['strength', 'constitution'], rollType: 'all',
+      })
+      continue
+    }
     if (/Divine Sign\s*-\s*Body/i.test(source.source)) {
       const progress = Number(source.text.match(/current progress[^:]*:\s*(\d+)\s*\/\s*100/i)?.[1] ?? 0)
       if (progress >= 15 && /Brawl damage[^\n]*\+100/i.test(source.text)) {
