@@ -114,6 +114,16 @@ export function addDevelopmentType(campaignName: string, type: string): string {
 // Prefers the character's alias (if set) over their full record name.
 export const displayName = (record: Pick<CharacterSheetRecord, 'Name' | 'Essence'>): string =>
   record.Essence?.Alias ?? record.Name
+
+export const displayTags = (record: Pick<CharacterSheetRecord, 'Tags' | 'Essence'>): string[] => {
+  const currentTitle = record.Essence?.Notes
+    .find((note) => /^current title:/i.test(note.Title))
+    ?.Title.replace(/^current title:\s*/i, '')
+    .replace(/^the\s+/i, '')
+    .trim()
+  return record.Tags.map((tag) => currentTitle && /^zodiac of\b/i.test(tag) ? currentTitle : tag)
+}
+
 const clone = <T>(value: T): T => structuredClone(value)
 const savedRecords = new Map<string, CharacterSheetRecord>()
 const knownCopies = new Map<string, CharacterSheetRecord>()

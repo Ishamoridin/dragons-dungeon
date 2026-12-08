@@ -29,6 +29,7 @@ import {
   placeholderAttributes,
   placeholderGrowth,
   displayName,
+  displayTags,
   softDeleteCharacterSheet,
   listDeletedCharacterSheets,
   restoreCharacterSheet,
@@ -415,7 +416,7 @@ function PlayerSheetView({
 
       <div className="player-preview-meta">
         <span>{record.XP} XP</span>
-        {record.Tags.map((tag) => <span className="skill-chip flag-chip" key={tag}>{tag}</span>)}
+        {displayTags(record).map((tag) => <span className="skill-chip flag-chip" key={tag}>{tag}</span>)}
       </div>
 
       <main className="sheet-grid">
@@ -608,7 +609,7 @@ function CharacterActionModal({
             <div>
               <p className="eyebrow">{record.CampaignName} · Essence · {record.Essence.Race} · {spiritWeaponLabel(record.Essence)}</p>
               <EditableName record={record} onSave={(alias) => onApplyEssence((draft) => { draft.Alias = alias })} />
-              <div className="character-tags">{record.Tags.map((tag) => <span className="skill-chip flag-chip" key={tag}>{tag}</span>)}</div>
+              <div className="character-tags">{displayTags(record).map((tag) => <span className="skill-chip flag-chip" key={tag}>{tag}</span>)}</div>
             </div>
             <button type="button" className="modal-toggle" onClick={onClose}>Close</button>
           </header>
@@ -640,7 +641,7 @@ function CharacterActionModal({
           <div>
             <p className="eyebrow">{record.CampaignName} · Level {record.Level} · {record.XP} XP</p>
             <h2 id="character-modal-title">{record.Name}</h2>
-            <div className="character-tags">{record.Tags.map((tag) => <span className="skill-chip flag-chip" key={tag}>{tag}</span>)}</div>
+            <div className="character-tags">{displayTags(record).map((tag) => <span className="skill-chip flag-chip" key={tag}>{tag}</span>)}</div>
           </div>
           <button type="button" className="modal-toggle" onClick={onClose}>Close</button>
         </header>
@@ -1730,7 +1731,7 @@ export default function DMConsole({ user, onSignOut, skin, onSkinChange, onUserC
                           : `${record.PlayerClass.Name} · ${record.XP} XP`}
                       </span>
                       <div className="character-tags">
-                        {record.Tags.map((tag) => <span className="skill-chip flag-chip" key={tag}>{tag}</span>)}
+                        {displayTags(record).map((tag) => <span className="skill-chip flag-chip" key={tag}>{tag}</span>)}
                       </div>
                     </button>
                     {record.Essence && (

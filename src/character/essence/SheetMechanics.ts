@@ -21,7 +21,8 @@ type RuleSource = { id: string; kind: SheetRuleSourceKind; source: string; text:
 const slug = (text: string) => text.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')
 const signed = (value: number) => value >= 0 ? `+${value}` : String(value)
 const RESERO_ORDER: EssenceResero['Stage'][] = ['Partial', 'First', 'True']
-const EXPLICITLY_HANDLED = /Concentrated Force|Critical Strike|Suffering Strike|Phantom Wield|Tempered by Beast|Tempered by Determination|Tempered by Insight|Tempered By:\s*Fire & Magma|Divine Sign\s*-\s*Body|Snowball:\s*Realised Potential|Snowball:\s*Avalanche|Snowball\s*-\s*Overrun/i
+const EXPLICITLY_HANDLED = /Concentrated Force|Critical Strike|Suffering Strike|Phantom Wield|Flurry of Strikes|Standard Bearer|I am Inevitable|Tempered by Beast|Tempered by Drive|Tempered by Determination|Tempered by Insight|Tempered By:\s*Fire & Magma|Tempered By:\s*Gloom|Divine Sign\s*-\s*Body|Current Title:|Snowball:\s*Realised Potential|Snowball:\s*Avalanche|Snowball\s*-\s*Overrun/i
+const NON_MELEE_MECHANICS = /Trickster Tracking|Creative Cluster|Re-Layered Defense/i
 const SPELL_ONLY_MECHANICS = /Recursive Casting|Recursive Collapse/i
 
 export function sentenceContaining(text: string, index: number): string {
@@ -100,7 +101,7 @@ export function sheetRuleModifiers(data: EssenceCharacterData, activeStage: Esse
       }
       continue
     }
-    if (EXPLICITLY_HANDLED.test(source.source) || (source.kind === 'Technique' && SPELL_ONLY_MECHANICS.test(source.source))) continue
+    if (EXPLICITLY_HANDLED.test(source.source) || NON_MELEE_MECHANICS.test(source.source) || (source.kind === 'Technique' && SPELL_ONLY_MECHANICS.test(source.source))) continue
     if (/^Refined Handling$/i.test(source.source)) {
       if (!activeStage) continue
       const values: Record<EssenceResero['Stage'], number> = { Partial: 50, First: 100, True: 250 }

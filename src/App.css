@@ -4779,8 +4779,93 @@ h1 {
   gap: 12px;
 }
 
+.spell-options-modal {
+  box-sizing: border-box;
+  width: min(860px, calc(100vw - 32px));
+  max-height: calc(100dvh - 32px);
+  overflow: auto;
+  padding-bottom: 24px;
+}
+
+.spell-options-picker,
+.spell-option-inputs label {
+  display: grid;
+  gap: 5px;
+  font-size: 0.78rem;
+  font-weight: 700;
+}
+
+.spell-options-picker select,
+.spell-option-inputs input,
+.spell-option-inputs select {
+  min-height: 32px;
+  color: inherit;
+  font: inherit;
+  background: #1b191f;
+  border: 1px solid var(--skin-border, rgba(255, 255, 255, 0.25));
+  border-radius: 4px;
+}
+
+.spell-option-detail {
+  display: grid;
+  gap: 12px;
+  padding: 12px;
+  border: 1px solid var(--skin-border, rgba(255, 255, 255, 0.16));
+  border-radius: 6px;
+  background: rgba(255, 255, 255, 0.025);
+}
+
+.spell-option-heading {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.spell-option-heading > div {
+  display: grid;
+  gap: 2px;
+}
+
+.spell-option-heading small,
+.spell-option-cost {
+  color: var(--skin-muted, #aaa3b4);
+  font-size: 0.72rem;
+}
+
+.spell-option-cost {
+  text-align: right;
+}
+
+.spell-option-inputs {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 10px;
+}
+
+.spell-option-prediction {
+  display: grid;
+  gap: 5px;
+  padding: 10px 12px;
+  border: 1px solid color-mix(in srgb, var(--skin-accent, #8967ff) 45%, transparent);
+  border-radius: 5px;
+  background: color-mix(in srgb, var(--skin-accent, #8967ff) 8%, transparent);
+}
+
+.spell-option-prediction h3 {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  font-size: 0.84rem;
+}
+
+.spell-option-prediction p {
+  margin: 0;
+}
+
 .melee-damage-backdrop {
-  z-index: 31;
+  z-index: 70;
 }
 
 .melee-damage-modal {
@@ -5103,6 +5188,10 @@ h1 {
   cursor: pointer;
 }
 
+.melee-target-input-row {
+  grid-template-columns: minmax(0, 1fr) auto;
+}
+
 .melee-modifier-row:hover {
   background: rgba(255, 255, 255, 0.035);
 }
@@ -5121,6 +5210,16 @@ h1 {
   display: flex;
   align-items: center;
   gap: 5px;
+}
+
+.melee-value-pair {
+  gap: 10px;
+}
+
+.melee-value-pair > span {
+  display: flex;
+  align-items: center;
+  gap: 4px;
 }
 
 .melee-value input {

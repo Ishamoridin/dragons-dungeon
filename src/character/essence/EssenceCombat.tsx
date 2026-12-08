@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import RollButton from './RollButton'
 import MeleeDamageModal from './MeleeDamageModal'
+import SpellOptionsModal from './SpellOptionsModal'
 import { d20Roll, maxRoll, scaleRoll, toRoll, type Roll } from './Roll20'
 import { ATTRIBUTE_GROUPS, ESSENCE_ATTRIBUTES, ESSENCE_SKILLS, isReseroUnlocked, weaponFormBonus, type EssenceDerived, type ReseroStage } from './EssenceSystem'
 import type { EssenceCharacterData } from './EssenceTypes'
@@ -289,6 +290,7 @@ export function EssenceCombatModule({
   const [openKind, setOpenKind] = useState<ActionKind | null>(null)
   const [openStats, setOpenStats] = useState<StatsKind | null>(null)
   const [meleeDamageOpen, setMeleeDamageOpen] = useState(false)
+  const [spellOptionsOpen, setSpellOptionsOpen] = useState(false)
   const [message, setMessage] = useState('')
   const [resetting, setResetting] = useState(false)
   const [used, setUsed] = useState<string[]>([])
@@ -398,6 +400,8 @@ export function EssenceCombatModule({
   // Resero stages are named after the weapon they belong to ("Snowball - Overrun"); that weapon is the Resero weapon.
   const reseroWeapon = data.SpiritWeapons.find((weapon) => data.Resero.some((stage) => stage.Name.toLowerCase().startsWith(weapon.Name.toLowerCase())))
   const extraMinor = stats.weaponForms.reduce((total, form) => total + form.extraMinorActions, 0)
+  const isGlitz = data.SpiritWeapons.some((weapon) => weapon.Name === 'Mosh Pit')
+    && data.SpiritWeapons.some((weapon) => weapon.Name === 'The Man With The Gun')
   const isGym = data.SpiritWeapons.some((weapon) => weapon.Name === 'Snowball')
     && data.SpiritWeapons.some((weapon) => weapon.Name === 'Stick')
     && data.Resero.some((stage) => stage.Stage === 'First' && /Snowball:\s*Realised Potential/i.test(stage.Name))
@@ -446,6 +450,7 @@ export function EssenceCombatModule({
           </button>
         ))}
         <button type="button" onClick={() => setMeleeDamageOpen(true)}>Melee damage</button>
+        {isGlitz && <button type="button" onClick={() => setSpellOptionsOpen(true)}>Spell options</button>}
       </div>
 
       <div className="essence-combat-actions" role="group" aria-label="Rollable stats">
@@ -564,6 +569,7 @@ export function EssenceCombatModule({
       {message && <p className="essence-note" role="status">{message}</p>}
 
       {meleeDamageOpen && <MeleeDamageModal data={data} stats={stats} combatState={combatState} onCombatStateChange={onCombatStateChange} onClose={() => setMeleeDamageOpen(false)} />}
+      {spellOptionsOpen && <SpellOptionsModal data={data} onClose={() => setSpellOptionsOpen(false)} />}
 
       {bonus && (
         <div className="essence-resero-effects" aria-label="Active Resero effects">
