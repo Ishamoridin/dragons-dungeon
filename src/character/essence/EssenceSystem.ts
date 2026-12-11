@@ -19,6 +19,12 @@ export function spiritWeaponLabel(data: EssenceCharacterData): string {
   return labels.length ? [...new Set(labels)].join(' · ') : data.SpiritWeaponCategory
 }
 
+export function isGymCharacter(data: Pick<EssenceCharacterData, 'SpiritWeapons' | 'Resero'>): boolean {
+  return data.SpiritWeapons.some((weapon) => weapon.Name === 'Snowball')
+    && data.SpiritWeapons.some((weapon) => weapon.Name === 'Stick')
+    && data.Resero.some((stage) => stage.Stage === 'First' && /Snowball:\s*Realised Potential/i.test(stage.Name))
+}
+
 export type AttributeGroupId = 'mental' | 'physical' | 'spiritual'
 
 // Spiritual and Social are synonyms in this system, so either name resolves to the same group.

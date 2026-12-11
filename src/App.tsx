@@ -366,27 +366,41 @@ function App() {
   }
 
   // State updates first so rapid clicks build on each other; the save follows.
-  const persistEssence = async (next: CharacterSheetRecord) => {
+  const persistEssence = async (next: CharacterSheetRecord): Promise<boolean> => {
     try {
       const saved = await updateCharacterSheet(next.Id, next, currentUser)
-      if (saved) setEssenceSheets((sheets) => sheets.map((sheet) => sheet === next ? saved : sheet))
+      if (!saved) {
+        setDatabaseRefreshStatus('Save failed. Check the change-history alert.')
+        return false
+      }
+      setEssenceSheets((sheets) => sheets.map((sheet) => sheet === next ? saved : sheet))
+      return true
     } catch { setDatabaseRefreshStatus('Save failed. Check the change-history alert.') }
+    return false
   }
 
-  const editEssence = async (id: string, change: SheetChange) => {
+  const editEssenceBatch = async (id: string, changes: SheetChange[]): Promise<boolean> => {
     const record = essenceSheets.find((sheet) => sheet.Id === id)
     if (!record?.Essence) {
-      return
+      return false
     }
 
     const next: CharacterSheetRecord = { ...record, Essence: structuredClone(record.Essence) }
     try {
-      applySheetChange(next.Essence!, change, { name: currentUser.Username, role: 'player' })
+      for (const change of changes) applySheetChange(next.Essence!, change, { name: currentUser.Username, role: 'player' })
     } catch {
-      return
+      return false
     }
     setEssenceSheets((sheets) => sheets.map((sheet) => sheet.Id === id ? next : sheet))
-    await persistEssence(next)
+    const saved = await persistEssence(next)
+    if (!saved) {
+      setEssenceSheets((sheets) => sheets.map((sheet) => sheet.Id === id && sheet === next ? record : sheet))
+    }
+    return saved
+  }
+
+  const editEssence = async (id: string, change: SheetChange) => {
+    await editEssenceBatch(id, [change])
   }
 
   const changeEssence = async (id: string, change: EssenceChange) => {
@@ -507,6 +521,8 @@ function App() {
           initialTab={getScreen<TabId>('sheetTab')}
           onTabChange={(sheetTab) => rememberScreen({ sheetTab })}
           onChange={(change) => void editEssence(viewedEssence.Id, change)}
+          onBatchChange={(changes) => editEssenceBatch(viewedEssence.Id, changes)}
+          favoriteScope={viewedEssence.Id}
           onEssenceChange={(change) => void changeEssence(viewedEssence.Id, change)}
           development={{ campaignName: viewedEssence.CampaignName, onRequest: (request) => void requestDevelopment(viewedEssence.Id, request) }}
           portrait={viewedEssence.Portrait}

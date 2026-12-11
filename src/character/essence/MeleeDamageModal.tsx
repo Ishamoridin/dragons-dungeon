@@ -4,7 +4,7 @@ import { X } from 'lucide-react'
 import RollButton from './RollButton'
 import { d20Roll, toRoll, type Roll } from './Roll20'
 import { focusedTooltip, sheetRuleModifiers } from './SheetMechanics'
-import type { EssenceDerived } from './EssenceSystem'
+import { isGymCharacter, type EssenceDerived } from './EssenceSystem'
 import type { EssenceCharacterData, EssenceSpiritWeapon } from './EssenceTypes'
 
 type DamageSource = {
@@ -49,9 +49,7 @@ export default function MeleeDamageModal({
       attackBase: brawl ? stats.brawl : stats.weaponry,
     }]
   }), [data.SpiritWeapons, stats.brawl, stats.weaponry])
-  const isGymCombat = data.SpiritWeapons.some((weapon) => weapon.Name === 'Snowball')
-    && data.SpiritWeapons.some((weapon) => weapon.Name === 'Stick')
-    && data.Resero.some((stage) => stage.Stage === 'First' && /Snowball:\s*Realised Potential/i.test(stage.Name))
+  const isGymCombat = isGymCharacter(data)
   const inheritedReseroStages = stats.reseroActive?.stages ?? []
   const firstPotentialRollBonus = inheritedReseroStages.includes('First') ? stats.resero.rollBonus : 0
   const trueHits = combatState.trueHits

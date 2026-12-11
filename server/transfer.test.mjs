@@ -63,11 +63,14 @@ test('campaign schedules round-trip through the campaigns resource and resolve e
   assert.equal(restored.scheduledEvents.length, 1, 'applied events stay in the record')
 })
 
-test('campaign relationships clone and round-trip with their palette', () => {
+test('campaign relationships clone and round-trip with their palette and map state', () => {
   const campaign = new Campaign('Ashen Vale')
-  campaign.Relationships.Nodes = [{ Id: 'player:c1', X: 24, Y: 38 }, { Id: 'npc:elder', X: 72, Y: 64 }]
+  campaign.Relationships.Nodes = [{ Id: 'player:c1', X: 24, Y: 38, Scale: 1.4 }, { Id: 'npc:elder', X: 72, Y: 64 }]
   campaign.Relationships.Edges = [{ Id: 'edge-1', From: 'player:c1', To: 'npc:elder', TypeId: 'rivalry', Label: 'Old debt' }]
   campaign.Relationships.Types.push({ Id: 'custom', Label: 'Mentor', Color: '#123456', Style: 'double' })
+  campaign.Relationships.HiddenIds = ['npc:hidden']
+  campaign.Relationships.BackgroundImage = 'https://example.test/map.jpg'
+  campaign.Relationships.Borders = [{ Id: 'border-1', Points: [{ X: 10, Y: 15 }, { X: 42, Y: 58 }, { X: 78, Y: 30 }] }]
 
   const restored = Campaign.fromData(JSON.parse(JSON.stringify(campaign.toData())))
   assert.deepEqual(restored.Relationships, campaign.Relationships)

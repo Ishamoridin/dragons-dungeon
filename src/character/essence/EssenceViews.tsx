@@ -1,5 +1,5 @@
-import { useEffect, useState, type ReactNode } from 'react'
-import { Backpack, Dumbbell, NotebookPen, RotateCcw, Save, Sparkles, Swords, TrendingUp, UserRound, type LucideIcon } from 'lucide-react'
+import { useEffect, useMemo, useState, type ReactNode } from 'react'
+import { Backpack, Dumbbell, NotebookPen, RotateCcw, Save, Sparkles, Star, Swords, TrendingUp, UserRound, type LucideIcon } from 'lucide-react'
 import PortraitControl from '../PortraitControl'
 import type { Portrait } from '../Portrait'
 import {
@@ -9,6 +9,7 @@ import {
   ESSENCE_SKILLS,
   computeEssenceStats,
   currentEssenceResources,
+  isGymCharacter,
   skillCap,
   spiritWeaponLabel,
   spiritWeaponTitle,
@@ -24,8 +25,11 @@ import { bucketFor, isUsesKind, validateDevelopmentRequest, validateSheetChange,
 import { addDevelopmentType, getDevelopmentTypes } from '../CharacterSheetDatabase'
 import { getScreen, rememberScreen } from '../ScreenState'
 import { SheetArt, SheetEmblem, type ArtKind } from './SheetArt'
+import GymDevelopmentRolls from './GymDevelopmentRolls'
+import type { GymDevelopmentTarget } from './GymDevelopment'
 import { ArmourPanel, InjuriesPanel, InventoryPanel } from './EssenceInventory'
 import EssenceTree from './EssenceTree'
+import { rollModifiersFor, sheetRuleModifiers, type RollTarget } from './SheetMechanics'
 import { EssenceCombatModule, clampCurrent, type CombatState, type CurrentValues, type ResourceKey } from './EssenceCombat'
 import AbilityTrackers from './AbilityTrackers'
 import RollButton from './RollButton'
@@ -53,6 +57,12 @@ export const STAT_LABELS: Record<string, string> = {
   tookNoDamage: 'Took no damage',
   dodged: 'Successfully dodged',
   defended: 'Successfully defended',
+}
+
+const developmentTargetKey = (kind: StepKind, id: string) => `${kind}:${id}`
+
+function storedDevelopmentFavorites(key: string): string[] {
+  return (getScreen<string>(key) ?? '').split(',').filter(Boolean)
 }
 
 const tagName = (tag: string) => ESSENCE_ATTRIBUTES.find((attribute) => attribute.Tag === tag)?.Name ?? tag
@@ -564,7 +574,9 @@ export function EssenceSheetBody({
   data,
   role = 'player',
   onChange,
+  onBatchChange,
   development,
+  favoriteScope,
   onEditData,
   onEssenceChange,
   portrait,
@@ -577,6 +589,8 @@ export function EssenceSheetBody({
   data: EssenceCharacterData
   role?: SheetRole
   onChange?: (change: SheetChange) => void
+  onBatchChange?: (changes: SheetChange[]) => Promise<boolean>
+  favoriteScope?: string
   // Add or remove essence from the essence window.
   onEssenceChange?: (change: EssenceChange) => void
   // Present only for players, who spend development by sending a request to the DM's log.
@@ -607,13 +621,6 @@ export function EssenceSheetBody({
     : undefined
   // Attribute and skill steppers change the score by one straight away; the dialog only appears to explain a
   // change that is not allowed (for example a player with no points left).
-  const step = onChange
-    ? (kind: 'Attributes' | 'Skills', id: string, name: string) => (direction: 1 | -1) => {
-      const change: SheetChange = { kind, id, name, amount: direction }
-      if (validateSheetChange(data, change, role)) setPending({ kind, id, name, direction })
-      else onChange(change)
-    }
-    : undefined
   // One-click "+1" for development tallies; players' quick logs carry a standard note so the DM's log stays complete.
   const quickPlus = onChange
     ? (kind: StepKind, id: string, name: string) => (
@@ -627,6 +634,22 @@ export function EssenceSheetBody({
   const [activeWeapons, setActiveWeapons] = useState<string[]>([])
   const [combatState, setCombatState] = useState<CombatState>({ snowballCharges: 0, storedPotential: data.PotentialStored, mastery: data.Mastery, trueHits: 0, nearbyZodiac: 0 })
   const stats = computeEssenceStats(data, reseroStage, activeWeapons, combatState.storedPotential, combatState.mastery)
+  const sheetRollRules = useMemo(() => sheetRuleModifiers(data, reseroStage), [data, reseroStage])
+  const rollBonusesFor = (target: RollTarget) => {
+    const parts = rollModifiersFor(sheetRollRules, target)
+    if (reseroStage === 'First' && stats.resero.rollBonus) {
+      parts.push({
+        id: 'active-resero-first',
+        kind: 'Resero',
+        source: 'First Resero',
+        target: 'toHit',
+        value: stats.resero.rollBonus,
+        label: `+${stats.resero.rollBonus} from stored Potential`,
+        text: 'First Resero stored Potential bonus',
+      })
+    }
+    return parts
+  }
   // Techniques tab sections collapse by clicking their titles; the choice is remembered with the rest of the screen.
   const [collapsedPanels, setCollapsedPanels] = useState<string[]>(() => (getScreen<string>('collapsedPanels') ?? '').split(',').filter(Boolean))
   const panelProps = (id: string) => ({
@@ -642,14 +665,85 @@ export function EssenceSheetBody({
   const { points } = stats
   const isDm = role === 'dm'
   // Players raise attributes and skills only by spending points the DM has issued.
-  const canSpend = isDm || points.available > 0
-  const noPointsHint = 'No Universal Skill Points available'
   const derived: [string, number, boolean][] = [
     ['Armour', stats.armour, false], ['Dodge', stats.dodge, true], ['Defense', stats.defense, true], ['Initiative', stats.initiative, false],
     ['Ranged mod', stats.ranged, true], ['Weaponry mod', stats.weaponry, true], ['Brawl mod', stats.brawl, true],
     ['Reiatsu modifier', stats.reiatsuModifier, true], ['Reishi modifier', stats.reishiModifier, true], ['Burden remaining', stats.burdenRemaining, false],
   ]
   const spiritWeaponUses = data.Development.Metaphysical.spiritWeapon ?? 0
+  const gymDevelopmentAvailable = isGymCharacter(data)
+  const developmentFavoriteStorageKey = `developmentFavorites:${role}:${favoriteScope ?? data.PlayerName}`
+  const developmentTargets = useMemo<GymDevelopmentTarget[]>(() => [
+    ...Object.entries(data.Development.Metaphysical).map(([id]) => ({
+      Key: developmentTargetKey('MetaphysicalUses', id),
+      Id: id,
+      Kind: 'MetaphysicalUses' as const,
+      Name: METAPHYSICAL_LABELS[id] ?? id,
+    })),
+    ...Object.entries(data.Development.Stats).map(([id]) => ({
+      Key: developmentTargetKey('Stats', id),
+      Id: id,
+      Kind: 'Stats' as const,
+      Name: STAT_LABELS[id] ?? id,
+    })),
+    ...ESSENCE_ATTRIBUTES.map((attribute) => ({
+      Key: developmentTargetKey('AttributeUses', attribute.Id),
+      Id: attribute.Id,
+      Kind: 'AttributeUses' as const,
+      Name: attribute.Name,
+    })),
+    ...ESSENCE_SKILLS.map((skill) => ({
+      Key: developmentTargetKey('SkillUses', skill.Id),
+      Id: skill.Id,
+      Kind: 'SkillUses' as const,
+      Name: skill.Name,
+    })),
+  ], [data.Development.Metaphysical, data.Development.Stats])
+  const [favoriteState, setFavoriteState] = useState(() => ({
+    storageKey: developmentFavoriteStorageKey,
+    keys: storedDevelopmentFavorites(developmentFavoriteStorageKey),
+  }))
+  const developmentFavoriteKeys = favoriteState.storageKey === developmentFavoriteStorageKey
+    ? favoriteState.keys
+    : storedDevelopmentFavorites(developmentFavoriteStorageKey)
+  const developmentTargetByKey = new Map(developmentTargets.map((target) => [target.Key, target]))
+  const validDevelopmentFavoriteKeys = developmentFavoriteKeys.filter((key) => developmentTargetByKey.has(key))
+  const developmentFavorites = validDevelopmentFavoriteKeys.flatMap((key) => {
+    const target = developmentTargetByKey.get(key)
+    return target ? [target] : []
+  })
+  const saveDevelopmentFavorites = (next: string[]) => {
+    setFavoriteState({ storageKey: developmentFavoriteStorageKey, keys: next })
+    rememberScreen({ [developmentFavoriteStorageKey]: next.join(',') })
+  }
+  const toggleDevelopmentFavorite = (key: string) => {
+    const index = validDevelopmentFavoriteKeys.indexOf(key)
+    saveDevelopmentFavorites(index >= 0
+      ? validDevelopmentFavoriteKeys.filter((favorite) => favorite !== key)
+      : [...validDevelopmentFavoriteKeys, key])
+  }
+  const moveDevelopmentFavorite = (key: string, direction: -1 | 1) => {
+    const index = validDevelopmentFavoriteKeys.indexOf(key)
+    const nextIndex = index + direction
+    if (index < 0 || nextIndex < 0 || nextIndex >= validDevelopmentFavoriteKeys.length) return
+    const next = [...validDevelopmentFavoriteKeys]
+    ;[next[index], next[nextIndex]] = [next[nextIndex], next[index]]
+    saveDevelopmentFavorites(next)
+  }
+  const favoriteButton = (kind: StepKind, id: string, name: string) => {
+    if (!gymDevelopmentAvailable) return null
+    const key = developmentTargetKey(kind, id)
+    const index = validDevelopmentFavoriteKeys.indexOf(key)
+    const active = index >= 0
+    return <button
+      type="button"
+      className={`essence-inline-button development-favorite ${active ? 'active' : ''}`}
+      aria-label={`${active ? 'Remove' : 'Add'} ${name} ${active ? 'from' : 'to'} auto-assign favourites`}
+      aria-pressed={active}
+      title={active ? `${name} is auto-assign priority ${index + 1}` : `Add ${name} to auto-assign favourites`}
+      onClick={() => toggleDevelopmentFavorite(key)}
+    ><Star size={14} fill={active ? 'currentColor' : 'none'} />{active && <span>{index + 1}</span>}</button>
+  }
   const kido = data.Spells.filter((spell) => spell.Path === 'Kido')
   const hado = data.Spells.filter((spell) => spell.Path === 'Hado')
   // Temperings get their own collated panel on the Techniques tab.
@@ -742,6 +836,15 @@ export function EssenceSheetBody({
         ))}
       </nav>
       <SheetArt kind={tab} />
+      <GymDevelopmentRolls
+        key={`${role}:${favoriteScope ?? data.PlayerName}`}
+        visible={tab === 'development' && gymDevelopmentAvailable}
+        targets={developmentTargets}
+        favorites={developmentFavorites}
+        onMoveFavorite={moveDevelopmentFavorite}
+        onRemoveFavorite={toggleDevelopmentFavorite}
+        onApplyChanges={onBatchChange}
+      />
 
       {tab === 'basic' && (
         <>
@@ -794,23 +897,43 @@ export function EssenceSheetBody({
         <section className="essence-panel" key={group.Id}>
           <h2>{group.Label}</h2>
           <div className="essence-attribute-list">
-            {ESSENCE_ATTRIBUTES.filter((attribute) => attribute.Group === group.Id).map((attribute) => (
-              <article className="essence-attribute" key={attribute.Id} title={attribute.Description}>
-                <div><strong>{attribute.Name}</strong><small>{attribute.Tag.toUpperCase()}</small></div>
-                <span className="score-value"><Stepper value={data.Attributes[attribute.Id]} label={attribute.Name} onOpen={step?.('Attributes', attribute.Id, attribute.Name)} showDecrease={isDm} canIncrease={canSpend} increaseHint={noPointsHint} /></span>
-                {stats.attributes[attribute.Id] !== data.Attributes[attribute.Id] && <small className="wound-effective-value">Effective {fmt(stats.attributes[attribute.Id])}</small>}
-              </article>
-            ))}
+            {ESSENCE_ATTRIBUTES.filter((attribute) => attribute.Group === group.Id).map((attribute) => {
+              const bonuses = rollBonusesFor({
+                name: attribute.Name,
+                group: attribute.Group,
+                aliases: [attribute.Id, attribute.Tag, 'attribute'],
+                kind: 'general',
+              })
+              const woundValue = stats.attributes[attribute.Id]
+              const effective = woundValue + bonuses.reduce((total, bonus) => total + bonus.value, 0)
+              const bonusText = bonuses.map((bonus) => `${bonus.source}: ${bonus.label}`).join('\n')
+              return (
+                <article className="essence-attribute" key={attribute.Id} title={[attribute.Description, bonusText].filter(Boolean).join('\n\n')}>
+                  <div><strong>{attribute.Name}</strong><small>{attribute.Tag.toUpperCase()}</small></div>
+                  <span className="score-value"><Stepper value={data.Attributes[attribute.Id]} label={attribute.Name} /></span>
+                  {(woundValue !== data.Attributes[attribute.Id] || bonuses.length > 0) && <small className="wound-effective-value" title={bonusText || undefined}>Effective {fmt(effective)}</small>}
+                </article>
+              )
+            })}
           </div>
           <div className="essence-skill-list">
             {ESSENCE_SKILLS.filter((skill) => skill.Group === group.Id).map((skill) => {
               const cap = skillCap(data, skill)
+              const bonuses = rollBonusesFor({
+                name: skill.Name,
+                group: skill.Group,
+                aliases: [skill.Id, 'skill', ...skill.Governors],
+                kind: ['brawl', 'ranged', 'weaponry'].includes(skill.Id) ? 'attack' : 'general',
+              })
+              const woundValue = stats.skills[skill.Id]
+              const effective = woundValue + bonuses.reduce((total, bonus) => total + bonus.value, 0)
+              const bonusText = bonuses.map((bonus) => `${bonus.source}: ${bonus.label}`).join('\n')
               return (
-                <div className="essence-skill-row" key={skill.Id}>
+                <div className="essence-skill-row" key={skill.Id} title={bonusText || undefined}>
                   <strong>{skill.Name}</strong>
                   <small>{skill.Governors.map(tagName).join(' / ')}</small>
-                  <span><Stepper value={data.Skills[skill.Id]} label={skill.Name} onOpen={step?.('Skills', skill.Id, skill.Name)} showDecrease={isDm} canIncrease={canSpend} increaseHint={noPointsHint} /> / {cap}</span>
-                  <small>{stats.skills[skill.Id] !== data.Skills[skill.Id] ? `Effective ${fmt(stats.skills[skill.Id])}` : ''}</small>
+                  <span><Stepper value={data.Skills[skill.Id]} label={skill.Name} /> / {cap}</span>
+                  <small>{woundValue !== data.Skills[skill.Id] || bonuses.length > 0 ? `Effective ${fmt(effective)}` : ''}</small>
                 </div>
               )
             })}
@@ -1003,7 +1126,7 @@ export function EssenceSheetBody({
                   <strong>{METAPHYSICAL_LABELS[key] ?? key}</strong>
                   <small>metaphysical</small>
                   <span><Stepper value={value} label={`${METAPHYSICAL_LABELS[key] ?? key} uses`} onOpen={open?.('MetaphysicalUses', key, METAPHYSICAL_LABELS[key] ?? key)} showDecrease={isDm} /></span>
-                  <small>{quickPlus?.('MetaphysicalUses', key, METAPHYSICAL_LABELS[key] ?? key)}</small>
+                  <small className="development-row-actions">{favoriteButton('MetaphysicalUses', key, METAPHYSICAL_LABELS[key] ?? key)}{quickPlus?.('MetaphysicalUses', key, METAPHYSICAL_LABELS[key] ?? key)}</small>
                 </div>
               ))}
             </div>
@@ -1014,7 +1137,7 @@ export function EssenceSheetBody({
                   <strong>{STAT_LABELS[key] ?? key}</strong>
                   <small>statistic</small>
                   <span><Stepper value={value} label={STAT_LABELS[key] ?? key} onOpen={open?.('Stats', key, STAT_LABELS[key] ?? key)} showDecrease={isDm} /></span>
-                  <small>{quickPlus?.('Stats', key, STAT_LABELS[key] ?? key)}</small>
+                  <small className="development-row-actions">{favoriteButton('Stats', key, STAT_LABELS[key] ?? key)}{quickPlus?.('Stats', key, STAT_LABELS[key] ?? key)}</small>
                 </div>
               ))}
             </div>
@@ -1028,7 +1151,7 @@ export function EssenceSheetBody({
                     <strong>{attribute.Name}</strong>
                     <small>attribute</small>
                     <span><Stepper value={data.Development.AttributeUses[attribute.Id] ?? 0} label={`${attribute.Name} uses`} onOpen={open?.('AttributeUses', attribute.Id, attribute.Name)} showDecrease={isDm} /></span>
-                    <small>{quickPlus?.('AttributeUses', attribute.Id, attribute.Name)}</small>
+                    <small className="development-row-actions">{favoriteButton('AttributeUses', attribute.Id, attribute.Name)}{quickPlus?.('AttributeUses', attribute.Id, attribute.Name)}</small>
                   </div>
                 ))}
                 {ESSENCE_SKILLS.filter((skill) => skill.Group === group.Id).map((skill) => (
@@ -1036,7 +1159,7 @@ export function EssenceSheetBody({
                     <strong>{skill.Name}</strong>
                     <small>skill</small>
                     <span><Stepper value={data.Development.SkillUses[skill.Id] ?? 0} label={`${skill.Name} uses`} onOpen={open?.('SkillUses', skill.Id, skill.Name)} showDecrease={isDm} /></span>
-                    <small>{quickPlus?.('SkillUses', skill.Id, skill.Name)}</small>
+                    <small className="development-row-actions">{favoriteButton('SkillUses', skill.Id, skill.Name)}{quickPlus?.('SkillUses', skill.Id, skill.Name)}</small>
                   </div>
                 ))}
               </div>

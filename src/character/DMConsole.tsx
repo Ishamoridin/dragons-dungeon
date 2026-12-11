@@ -361,6 +361,7 @@ function PlayerSheetView({
   skin,
   onSkinChange,
   onEssenceChange,
+  onEssenceBatchChange,
   onEssenceEdit,
   onEssenceAmount,
   onPortraitChange,
@@ -371,6 +372,7 @@ function PlayerSheetView({
   skin: PageSkin
   onSkinChange: (skin: PageSkin) => void
   onEssenceChange?: (change: SheetChange) => Promise<void>
+  onEssenceBatchChange?: (changes: SheetChange[]) => Promise<boolean>
   onEssenceEdit?: (mutate: (draft: EssenceCharacterData) => void) => Promise<void>
   onEssenceAmount?: (change: EssenceChange) => Promise<void>
   onPortraitChange?: (portrait: Portrait | null) => Promise<void>
@@ -396,7 +398,7 @@ function PlayerSheetView({
             <button type="button" className="sign-out-button" onClick={onBack}>Back to campaign desk</button>
           </div>
         </header>
-        <EssenceSheetBody data={record.Essence} role="dm" initialTab={getScreen<TabId>('dmSheetTab')} onTabChange={(dmSheetTab) => rememberScreen({ dmSheetTab })} onChange={onEssenceChange ? (change) => void onEssenceChange(change) : undefined} onEditData={onEssenceEdit ? (mutate) => void onEssenceEdit(mutate) : undefined} onEssenceChange={onEssenceAmount ? (change) => void onEssenceAmount(change) : undefined} portrait={record.Portrait} onPortraitChange={onPortraitChange ? (portrait) => void onPortraitChange(portrait) : undefined} onReset={onReset} />
+        <EssenceSheetBody data={record.Essence} role="dm" initialTab={getScreen<TabId>('dmSheetTab')} onTabChange={(dmSheetTab) => rememberScreen({ dmSheetTab })} onChange={onEssenceChange ? (change) => void onEssenceChange(change) : undefined} onBatchChange={onEssenceBatchChange} favoriteScope={record.Id} onEditData={onEssenceEdit ? (mutate) => void onEssenceEdit(mutate) : undefined} onEssenceChange={onEssenceAmount ? (change) => void onEssenceAmount(change) : undefined} portrait={record.Portrait} onPortraitChange={onPortraitChange ? (portrait) => void onPortraitChange(portrait) : undefined} onReset={onReset} />
       </div>
     )
   }
@@ -1328,11 +1330,11 @@ export default function DMConsole({ user, onSignOut, skin, onSkinChange, onUserC
     if (result.error) setError(result.error)
   }
 
-  const updateEssence = async (characterId: string, mutate: (draft: EssenceCharacterData) => void) => {
+  const updateEssence = async (characterId: string, mutate: (draft: EssenceCharacterData) => void): Promise<boolean> => {
     const current = characters.find((record) => record.Id === characterId)
     if (!current?.Essence) {
       setError('Essence character sheet not found.')
-      return
+      return false
     }
 
     const draft = toCharacterSheetData(current)
@@ -1340,12 +1342,13 @@ export default function DMConsole({ user, onSignOut, skin, onSkinChange, onUserC
     const saved = await updateCharacterSheet(characterId, draft, user)
     if (!saved) {
       setError('This character is not assigned to your campaign or you no longer have access.')
-      return
+      return false
     }
 
     setCharacters((records) => records.map((record) => record.Id === saved.Id ? saved : record))
     setStatus(`Saved ${displayName(saved)} · ${new Date().toLocaleTimeString()}`)
     setError('')
+    return true
   }
 
   // Portraits live on the record (not the Essence block) so any ruleset's sheet can carry one.
@@ -1538,9 +1541,12 @@ export default function DMConsole({ user, onSignOut, skin, onSkinChange, onUserC
       onBack={() => setPreviewCharacterId(null)}
       skin={skin}
       onSkinChange={onSkinChange}
-      onEssenceChange={(change) => updateEssence(previewCharacter.Id, (draft) => applySheetChange(draft, change, { name: user.Username, role: 'dm' }))}
-      onEssenceEdit={(mutate) => updateEssence(previewCharacter.Id, mutate)}
-      onEssenceAmount={(change) => updateEssence(previewCharacter.Id, (draft) => applyEssenceChange(draft, change, { name: user.Username, role: 'dm' }))}
+      onEssenceChange={async (change) => { await updateEssence(previewCharacter.Id, (draft) => applySheetChange(draft, change, { name: user.Username, role: 'dm' })) }}
+      onEssenceBatchChange={(changes) => updateEssence(previewCharacter.Id, (draft) => {
+        for (const change of changes) applySheetChange(draft, change, { name: user.Username, role: 'dm' })
+      })}
+      onEssenceEdit={async (mutate) => { await updateEssence(previewCharacter.Id, mutate) }}
+      onEssenceAmount={async (change) => { await updateEssence(previewCharacter.Id, (draft) => applyEssenceChange(draft, change, { name: user.Username, role: 'dm' })) }}
       onPortraitChange={(portrait) => updatePortrait(previewCharacter.Id, portrait)}
       onReset={async () => {
         if (!previewCharacter.SheetSource) return { data: previewCharacter.Essence!, message: 'Reset from cached character.' }
@@ -2073,7 +2079,7 @@ export default function DMConsole({ user, onSignOut, skin, onSkinChange, onUserC
           campaign={campaigns.find((campaign) => campaign.Name === selectedCharacter.CampaignName) ?? new Campaign(selectedCharacter.CampaignName)}
           onClose={() => setSelectedCharacterId(null)}
           onApply={(action) => updateSheet(selectedCharacter.Id, [action])}
-          onApplyEssence={(mutate) => updateEssence(selectedCharacter.Id, mutate)}
+          onApplyEssence={async (mutate) => { await updateEssence(selectedCharacter.Id, mutate) }}
           onDelete={() => void deleteCharacter(selectedCharacter)}
           onOpenSheet={() => {
             setPreviewCharacterId(selectedCharacter.Id)

@@ -3,7 +3,7 @@ import RollButton from './RollButton'
 import MeleeDamageModal from './MeleeDamageModal'
 import SpellOptionsModal from './SpellOptionsModal'
 import { d20Roll, maxRoll, scaleRoll, toRoll, type Roll } from './Roll20'
-import { ATTRIBUTE_GROUPS, ESSENCE_ATTRIBUTES, ESSENCE_SKILLS, isReseroUnlocked, weaponFormBonus, type EssenceDerived, type ReseroStage } from './EssenceSystem'
+import { ATTRIBUTE_GROUPS, ESSENCE_ATTRIBUTES, ESSENCE_SKILLS, isGymCharacter, isReseroUnlocked, weaponFormBonus, type EssenceDerived, type ReseroStage } from './EssenceSystem'
 import type { EssenceCharacterData } from './EssenceTypes'
 import { movementFor, rollModifiersFor, sheetRuleModifiers, type RollTarget } from './SheetMechanics'
 
@@ -292,7 +292,6 @@ export function EssenceCombatModule({
   const [meleeDamageOpen, setMeleeDamageOpen] = useState(false)
   const [spellOptionsOpen, setSpellOptionsOpen] = useState(false)
   const [gymPartialOpen, setGymPartialOpen] = useState(false)
-  const [gymPartialDamage, setGymPartialDamage] = useState(0)
   const [message, setMessage] = useState('')
   const [resetting, setResetting] = useState(false)
   const [used, setUsed] = useState<string[]>([])
@@ -408,9 +407,7 @@ export function EssenceCombatModule({
   const extraMinor = stats.weaponForms.reduce((total, form) => total + form.extraMinorActions, 0)
   const isGlitz = data.SpiritWeapons.some((weapon) => weapon.Name === 'Mosh Pit')
     && data.SpiritWeapons.some((weapon) => weapon.Name === 'The Man With The Gun')
-  const isGym = data.SpiritWeapons.some((weapon) => weapon.Name === 'Snowball')
-    && data.SpiritWeapons.some((weapon) => weapon.Name === 'Stick')
-    && data.Resero.some((stage) => stage.Stage === 'First' && /Snowball:\s*Realised Potential/i.test(stage.Name))
+  const isGym = isGymCharacter(data)
   // Only one spirit weapon is wielded at a time. A weapon other than the Resero weapon (Stick, for instance) is an
   // anti-Resero form: while it is out, Partial, First and True Resero cannot be entered.
   const wielded = data.SpiritWeapons.find((weapon) => activeWeapons.includes(weapon.Name))
@@ -612,27 +609,7 @@ export function EssenceCombatModule({
             </header>
             <p>Base counter rolls apply to all physical offensive or defensive actions for this combat.</p>
             <p className="essence-note">Every strike gains +25 Willpower damage. Counter-resolved attacks still deliver the attack unless the counter exceeded Gym's to-hit by +7.</p>
-            <div className="essence-skill-list">
-              <label className="essence-skill-row">
-                <strong>Willpower damage inflicted</strong>
-                <small>{Math.floor(gymPartialDamage / 100)} development trigger(s)</small>
-                <input
-                  type="number"
-                  min="0"
-                  step="100"
-                  value={gymPartialDamage}
-                  onChange={(event) => setGymPartialDamage(Math.max(0, Math.floor(event.currentTarget.valueAsNumber || 0)))}
-                />
-              </label>
-              <div className="essence-skill-row">
-                <strong>Development gains</strong>
-                <small>1d5 and 1d30 per 100 Willpower damage</small>
-                <span>
-                  <RollButton roll={{ name: 'Gym Partial Resero', label: 'Development rolls', formula: `1d5+0` }} text="Roll 1d5" />
-                  <RollButton roll={{ name: 'Gym Partial Resero', label: 'Development rolls', formula: `1d30+0` }} text="Roll 1d30" />
-                </span>
-              </div>
-            </div>
+            <p className="essence-note">Track Willpower damage and apply development rolls from the Development tab.</p>
             <p className="essence-note">Essence trait: Your move - if a counter does not exceed Gym's to-hit by +7, Gym still delivers the attack and takes the counter damage.</p>
             <div className="essence-action-controls">
               <button type="button" onClick={() => setGymPartialOpen(false)}>Cancel</button>

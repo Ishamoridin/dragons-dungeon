@@ -108,12 +108,17 @@ export type CampaignEventData = {
 
 export type CampaignRelationshipLineStyle = 'solid' | 'dashed' | 'dotted' | 'double'
 export type CampaignRelationshipType = { Id: string; Label: string; Color: string; Style: CampaignRelationshipLineStyle }
-export type CampaignRelationshipNode = { Id: string; X: number; Y: number }
+export type CampaignRelationshipNode = { Id: string; X: number; Y: number; Scale?: number }
 export type CampaignRelationshipEdge = { Id: string; From: string; To: string; TypeId: string; Label?: string }
+export type CampaignRelationshipPoint = { X: number; Y: number }
+export type CampaignRelationshipBorder = { Id: string; Points: CampaignRelationshipPoint[] }
 export type CampaignRelationshipData = {
   Nodes: CampaignRelationshipNode[]
   Edges: CampaignRelationshipEdge[]
   Types: CampaignRelationshipType[]
+  HiddenIds?: string[]
+  BackgroundImage?: string
+  Borders?: CampaignRelationshipBorder[]
 }
 
 export const DEFAULT_RELATIONSHIP_TYPES: CampaignRelationshipType[] = [
@@ -128,6 +133,8 @@ export const blankCampaignRelationships = (): CampaignRelationshipData => ({
   Nodes: [],
   Edges: [],
   Types: DEFAULT_RELATIONSHIP_TYPES.map((type) => ({ ...type })),
+  HiddenIds: [],
+  Borders: [],
 })
 
 export type CampaignData = {
