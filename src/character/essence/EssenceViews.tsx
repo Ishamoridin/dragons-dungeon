@@ -599,6 +599,8 @@ export function EssenceSheetBody({
   const [combatOpen, setCombatOpen] = useState(false)
   const [rollerOpen, setRollerOpen] = useState(false)
   const [developmentOpen, setDevelopmentOpen] = useState(false)
+  const [sheetUpdating, setSheetUpdating] = useState(false)
+  const [sheetUpdateMessage, setSheetUpdateMessage] = useState('')
   const [pending, setPending] = useState<PendingChange | null>(null)
   const open = onChange
     ? (kind: StepKind, id: string, name: string) => (direction: 1 | -1) => setPending({ kind, id, name, direction })
@@ -973,6 +975,26 @@ export function EssenceSheetBody({
         <>
           <section className="essence-panel">
             <h2>{development ? <button type="button" className="heading-button" onClick={() => setDevelopmentOpen(true)}>Development</button> : 'Development'}</h2>
+            {onReset && <div className="essence-update-sheet">
+              <button
+                type="button"
+                className="essence-inline-button"
+                disabled={sheetUpdating}
+                onClick={async () => {
+                  setSheetUpdating(true)
+                  setSheetUpdateMessage('')
+                  try {
+                    const result = await onReset()
+                    setSheetUpdateMessage(result.message)
+                  } catch {
+                    setSheetUpdateMessage('Sheet update failed.')
+                  } finally {
+                    setSheetUpdating(false)
+                  }
+                }}
+              >{sheetUpdating ? 'Updating...' : 'Update Sheet'}</button>
+              {sheetUpdateMessage && <small role="status">{sheetUpdateMessage}</small>}
+            </div>}
             {development && <p className="essence-note">Click Development to spend development on something new.</p>}
             <h3>Metaphysical uses</h3>
             <div className="essence-skill-list">

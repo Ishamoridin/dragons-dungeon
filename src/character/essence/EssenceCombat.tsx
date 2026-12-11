@@ -291,6 +291,8 @@ export function EssenceCombatModule({
   const [openStats, setOpenStats] = useState<StatsKind | null>(null)
   const [meleeDamageOpen, setMeleeDamageOpen] = useState(false)
   const [spellOptionsOpen, setSpellOptionsOpen] = useState(false)
+  const [gymPartialOpen, setGymPartialOpen] = useState(false)
+  const [gymPartialDamage, setGymPartialDamage] = useState(0)
   const [message, setMessage] = useState('')
   const [resetting, setResetting] = useState(false)
   const [used, setUsed] = useState<string[]>([])
@@ -326,6 +328,10 @@ export function EssenceCombatModule({
     if (stage === null) {
       onReseroChange(null)
       setMessage('Resero ended.')
+      return
+    }
+    if (stage === 'Partial' && isGym && reseroStage !== 'Partial') {
+      setGymPartialOpen(true)
       return
     }
     const definition = data.Resero.find((item) => item.Stage === stage)
@@ -591,6 +597,57 @@ export function EssenceCombatModule({
             Armour takes the highest Resero bonus; HP and Reiryoku bonuses add up.
             {' '}{bonus.alignedEssence ? `Aligned essence (${bonus.stage} only): ${bonus.alignedEssence.name} ${bonus.alignedEssence.amount}.` : `No aligned essence in ${bonus.stage}.`}
           </p>
+        </div>
+      )}
+
+      {gymPartialOpen && (
+        <div className="dm-modal-backdrop dm-modal-backdrop-secondary" onClick={() => setGymPartialOpen(false)}>
+          <section className="dm-character-modal" role="dialog" aria-modal="true" aria-labelledby="gym-partial-title" onClick={(event) => event.stopPropagation()}>
+            <header className="dm-modal-header">
+              <div>
+                <p className="eyebrow">Snowball - Overrun · Partial Resero</p>
+                <h2 id="gym-partial-title">Gym Partial Resero</h2>
+              </div>
+              <button type="button" className="modal-toggle" onClick={() => setGymPartialOpen(false)}>Close</button>
+            </header>
+            <p>Base counter rolls apply to all physical offensive or defensive actions for this combat.</p>
+            <p className="essence-note">Every strike gains +25 Willpower damage. Counter-resolved attacks still deliver the attack unless the counter exceeded Gym's to-hit by +7.</p>
+            <div className="essence-skill-list">
+              <label className="essence-skill-row">
+                <strong>Willpower damage inflicted</strong>
+                <small>{Math.floor(gymPartialDamage / 100)} development trigger(s)</small>
+                <input
+                  type="number"
+                  min="0"
+                  step="100"
+                  value={gymPartialDamage}
+                  onChange={(event) => setGymPartialDamage(Math.max(0, Math.floor(event.currentTarget.valueAsNumber || 0)))}
+                />
+              </label>
+              <div className="essence-skill-row">
+                <strong>Development gains</strong>
+                <small>1d5 and 1d30 per 100 Willpower damage</small>
+                <span>
+                  <RollButton roll={{ name: 'Gym Partial Resero', label: 'Development rolls', formula: `1d5+0` }} text="Roll 1d5" />
+                  <RollButton roll={{ name: 'Gym Partial Resero', label: 'Development rolls', formula: `1d30+0` }} text="Roll 1d30" />
+                </span>
+              </div>
+            </div>
+            <p className="essence-note">Essence trait: Your move - if a counter does not exceed Gym's to-hit by +7, Gym still delivers the attack and takes the counter damage.</p>
+            <div className="essence-action-controls">
+              <button type="button" onClick={() => setGymPartialOpen(false)}>Cancel</button>
+              <button
+                type="button"
+                onClick={() => {
+                  const definition = data.Resero.find((item) => item.Stage === 'Partial')
+                  if (!definition || !pay(definition.CostToTrigger, 0, 'Partial Resero')) return
+                  onReseroChange('Partial')
+                  setGymPartialOpen(false)
+                  setMessage(`Partial Resero active: -${definition.CostToTrigger} Reiryoku.`)
+                }}
+              >Activate Partial Resero</button>
+            </div>
+          </section>
         </div>
       )}
 
