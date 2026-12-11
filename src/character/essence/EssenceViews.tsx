@@ -948,7 +948,7 @@ export function EssenceSheetBody({
           if (alias === 'glitz' || zodiacName === 'white widow' || zodiacName === 'widow') {
             return <h2>Zodiac: White Widow of Harmony</h2>
           }
-          if (alias === 'sylas' || zodiacName === 'lindwurm') {
+          if (alias === 'sylas' || alias === 'sylas enders' || zodiacName === 'lindwurm' || zodiacName === 'goat') {
             return <h2>Zodiac Mark of the First <span className="essence-sub">Lindwurm</span></h2>
           }
           return <h2>Zodiac Mark of the First <span className="essence-sub">{data.Zodiac.Name}</span></h2>
