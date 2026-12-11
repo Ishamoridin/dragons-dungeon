@@ -939,7 +939,20 @@ export function EssenceSheetBody({
       {tab === 'essence' && (
         <>
       <section className="essence-panel essence-zodiac-panel">
-        <h2>Zodiac Mark of the First <span className="essence-sub">{data.Zodiac.Name}</span></h2>
+        {(() => {
+          const alias = data.Alias?.trim().toLowerCase()
+          const zodiacName = data.Zodiac.Name?.trim().toLowerCase()
+          if (alias === 'gym' || zodiacName === 'racoon') {
+            return <h2>Zodiac: Racoon of Entropy</h2>
+          }
+          if (alias === 'glitz' || zodiacName === 'white widow') {
+            return <h2>Zodiac: White Widow of Harmony</h2>
+          }
+          if (alias === 'sylas' || zodiacName === 'lindwurm') {
+            return <h2>Zodiac Mark of the First <span className="essence-sub">Lindwurm</span></h2>
+          }
+          return <h2>Zodiac Mark of the First <span className="essence-sub">{data.Zodiac.Name}</span></h2>
+        })()}
         <div className="essence-zodiac-columns">
           <div>
             <h3>Passive</h3>

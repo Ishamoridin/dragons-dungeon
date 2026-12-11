@@ -106,7 +106,36 @@ export type CampaignEventData = {
   Location: string
 }
 
-export type CampaignData = { Name: string; CurrentTime: string; ScheduledEvents: CampaignEventData[] }
+export type CampaignRelationshipLineStyle = 'solid' | 'dashed' | 'dotted' | 'double'
+export type CampaignRelationshipType = { Id: string; Label: string; Color: string; Style: CampaignRelationshipLineStyle }
+export type CampaignRelationshipNode = { Id: string; X: number; Y: number }
+export type CampaignRelationshipEdge = { Id: string; From: string; To: string; TypeId: string; Label?: string }
+export type CampaignRelationshipData = {
+  Nodes: CampaignRelationshipNode[]
+  Edges: CampaignRelationshipEdge[]
+  Types: CampaignRelationshipType[]
+}
+
+export const DEFAULT_RELATIONSHIP_TYPES: CampaignRelationshipType[] = [
+  { Id: 'allied', Label: 'Allied', Color: '#55c98b', Style: 'solid' },
+  { Id: 'close', Label: 'Close bond', Color: '#62a8ff', Style: 'solid' },
+  { Id: 'professional', Label: 'Professional', Color: '#a99fc0', Style: 'dashed' },
+  { Id: 'rivalry', Label: 'Rivalry', Color: '#f2b84b', Style: 'dashed' },
+  { Id: 'hostile', Label: 'Hostile', Color: '#ef6c72', Style: 'dotted' },
+]
+
+export const blankCampaignRelationships = (): CampaignRelationshipData => ({
+  Nodes: [],
+  Edges: [],
+  Types: DEFAULT_RELATIONSHIP_TYPES.map((type) => ({ ...type })),
+})
+
+export type CampaignData = {
+  Name: string
+  CurrentTime: string
+  ScheduledEvents: CampaignEventData[]
+  Relationships?: CampaignRelationshipData
+}
 
 export class CampaignEvent {
   public readonly Id: string
@@ -190,6 +219,7 @@ export class Campaign {
   public NPCs: NPCFactionGroup[]
   public Monsters: MonsterLocationGroup[]
   public scheduledEvents: CampaignEvent[]
+  public Relationships: CampaignRelationshipData
 
   constructor(name: string, currentTime = new Date(), characterIds: string[] = []) {
     this.Id = name.trim().toLowerCase().replace(/[^a-z0-9]+/g, '-')
@@ -199,6 +229,7 @@ export class Campaign {
     this.NPCs = createExampleNPCs(name)
     this.Monsters = createExampleMonsters(name)
     this.scheduledEvents = []
+    this.Relationships = blankCampaignRelationships()
   }
 
   public scheduleEvent(input: Omit<CampaignEventInput, 'id' | 'location'>): CampaignEvent {
@@ -261,18 +292,26 @@ export class Campaign {
       Monsters: group.Monsters.map((monster) => monster.clone()),
     }))
     campaign.scheduledEvents = this.scheduledEvents.map((event) => event.clone())
+    campaign.Relationships = structuredClone(this.Relationships)
     return campaign
   }
 
-  // The schedule and clock are what the campaigns resource stores; NPCs, monsters and the roster come from elsewhere.
+  // The schedule, clock and relationship graph are persisted; NPCs, monsters and the roster come from elsewhere.
   public toData(): CampaignData {
-    return { Name: this.Name, CurrentTime: this.currentTime.toISOString(), ScheduledEvents: this.scheduledEvents.map((event) => event.toData()) }
+    return {
+      Name: this.Name,
+      CurrentTime: this.currentTime.toISOString(),
+      ScheduledEvents: this.scheduledEvents.map((event) => event.toData()),
+      Relationships: structuredClone(this.Relationships),
+    }
   }
 
   public static fromData(data: CampaignData, name = data.Name, characterIds: string[] = []): Campaign {
     const campaign = new Campaign(name, parseDate(data.CurrentTime), characterIds)
     campaign.scheduledEvents = (data.ScheduledEvents ?? []).map(CampaignEvent.fromData)
       .sort((left, right) => left.ScheduledAt.getTime() - right.ScheduledAt.getTime())
+    if (data.Relationships) campaign.Relationships = structuredClone(data.Relationships)
+    if (campaign.Relationships.Types.length === 0) campaign.Relationships.Types = blankCampaignRelationships().Types
     return campaign
   }
 }
@@ -363,7 +402,7 @@ function createExampleNPCs(campaignName: string): NPCFactionGroup[] {
         Attributes: [
           { Name: 'Type', Value: 'Blessed order' },
           { Name: 'Sovereigns', Value: 'Flock (Evil), Carrion (Doom), King Hasss (Air), Krag (Earth, deceased)' },
-          { Name: 'The Zodiac', Value: 'Frollen (Rabbit of Hope), Clanken (Monkey of Insight), Rella (Koi of Water), Pluck (Rooster of Order), Flit (Tiger of Courage), Malla (Dog of Beast), Lick (Dragon of Fire), Gym (Weasel of Ambition), Sylas (Goat of Nature), Glitz (Snake of Surprise), Unknown (Horse of Drive)' },
+          { Name: 'The Zodiac', Value: 'Frollen (Rabbit of Hope), Clanken (Monkey of Insight), Rella (Koi of Water), Pluck (Rooster of Order), Flit (Tiger of Courage), Malla (Dog of Beast), Lick (Dragon of Fire), Gym (Racoon of Entropy), Sylas (Lindwurm of Nature), Glitz (White Widow of Harmony), Unknown (Horse of Drive)' },
         ],
         PlayerNames: ['Giles Yavin Megatron', 'Sylas', 'Glitz'],
         NPCs: [

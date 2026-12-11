@@ -122,8 +122,8 @@ export const GILES_YAVIN_MEGATRON: EssenceCharacterData = {
   },
   "DMIssuedPoints": 166,
   "Zodiac": {
-    "Name": "Weasel",
-    "Essence": "Ambition",
+    "Name": "Racoon",
+    "Essence": "Entropy",
     "Passive": "Allows the wielder of this character, or anyone within 25 foot of them, to roll with a +1 if this Zodiac pays 100 willpower; this can stack infinitely.\n\nThis character can grant a permanent +1 to all rolls to any target by hitting them for 300+ damage during a session or day of the week.\n\nThis character can grant a +3 to all rolls by costing one target -300 to all 3 bars for one week.\n\nThis character can sacrifice any one skill slot, stat slot, or devleopment slot (potency based on amount sacrificed) for 1d2+1 weeks for a +5 to all rolls in another chosen slot/field\non anyone within touch range upon declaring this.\n\nCharacter can gain up to x5 to their max of a chosen bar, by sacrificing 20% from the max permanently afterwards.\n\nCharacter can handle any stable or unstable essence without fatal consequences by suffering fate consequences any time the unstable would fail or collapse.",
     "Active": "Character can undo any roll, by anyone, within 5 foot of them, at a cost of 200 willpower each time this is done\nMax uses: 5/session"
   },

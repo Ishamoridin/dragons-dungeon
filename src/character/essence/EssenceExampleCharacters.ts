@@ -19,7 +19,7 @@ export const SYLAS_ENDERS: EssenceCharacterData = blankEssenceCharacter({
   Development: { ...blankEssenceCharacter().Development, Metaphysical: { ...blankEssenceCharacter().Development.Metaphysical, spiritWeapon: 312, reishiManipulation: 44 } },
   DMIssuedPoints: 140,
   Zodiac: {
-    Name: 'Goat', Essence: 'Nature',
+    Name: 'Lindwurm', Essence: 'Nature',
     Passive: 'Heals everyone within 10 ft by 20+ to all three bars when resting; x2 if nature surrounded.',
     Active: 'Generate a 10ft x 10ft nature essence region around yourself.',
   },
@@ -58,7 +58,7 @@ export const GLITZ: EssenceCharacterData = blankEssenceCharacter({
   Development: { ...blankEssenceCharacter().Development, Metaphysical: { ...blankEssenceCharacter().Development.Metaphysical, spiritWeapon: 268, reiatsuManipulation: 91, essenceCultivation: 30 } },
   DMIssuedPoints: 150,
   Zodiac: {
-    Name: 'Snake', Essence: 'Surprise',
+    Name: 'White Widow', Essence: 'Harmony',
     Passive: 'Double cast any one Rei-based action for free per session.',
     Active: 'Mimic one technique observed this session (note timestamp).',
   },
@@ -90,7 +90,7 @@ export const GLITZ: EssenceCharacterData = blankEssenceCharacter({
 })
 
 export const EXAMPLE_ESSENCE_CHARACTERS: { Name: string; Alias: string; Essence: EssenceCharacterData; Tags: string[] }[] = [
-  { Name: GILES_YAVIN_MEGATRON_NAME, Alias: 'Gym', Essence: GILES_YAVIN_MEGATRON, Tags: ['Half-Construct', 'Zodiac of Ambition'] },
+  { Name: GILES_YAVIN_MEGATRON_NAME, Alias: 'Gym', Essence: GILES_YAVIN_MEGATRON, Tags: ['Half-Construct', 'Zodiac of Entropy'] },
   { Name: SYLAS_ENDERS_NAME, Alias: 'Sylas', Essence: SYLAS_ENDERS, Tags: ['Soul', 'Zodiac of Nature'] },
-  { Name: GLITZ_NAME, Alias: 'Glitz', Essence: GLITZ, Tags: ['Human', 'Zodiac of Surprise'] },
+  { Name: GLITZ_NAME, Alias: 'Glitz', Essence: GLITZ, Tags: ['Human', 'Zodiac of Harmony'] },
 ]
