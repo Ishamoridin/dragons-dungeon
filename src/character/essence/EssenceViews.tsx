@@ -945,7 +945,7 @@ export function EssenceSheetBody({
           if (alias === 'gym' || zodiacName === 'racoon') {
             return <h2>Zodiac: Racoon of Entropy</h2>
           }
-          if (alias === 'glitz' || zodiacName === 'white widow') {
+          if (alias === 'glitz' || zodiacName === 'white widow' || zodiacName === 'widow') {
             return <h2>Zodiac: White Widow of Harmony</h2>
           }
           if (alias === 'sylas' || zodiacName === 'lindwurm') {
