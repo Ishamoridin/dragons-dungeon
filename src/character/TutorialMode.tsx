@@ -88,6 +88,10 @@ const DM_TAB_GUIDES: Record<string, TutorialGuide> = {
     'Click an NPC to open their sheet.',
     'All fields, items, and techniques are editable in place.',
   ]),
+  Relationships: guide('dm:relationships', 'DM · Relationships', 'An interactive map of campaign characters.', [
+    'Drag nodes to arrange players and NPCs. Select a node to see its summary and factions.',
+    'Choose Link characters, select a palette type, then click two nodes to connect them.',
+  ]),
   Techniques: guide('dm:techniques', 'DM · Techniques', 'Every technique across characters, NPCs, and your library.', [
     'Click an entry to edit it where it lives.',
     'New technique adds one to your DM library.',
