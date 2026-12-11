@@ -419,11 +419,20 @@ export default function MeleeDamageModal({
               <span className="melee-value"><input type="number" min="1" max="4" step="1" value={flurryStrikes.value} onChange={(event) => set(setFlurryStrikes, flurryStrikes, { value: Math.max(1, Math.min(4, Math.floor(event.currentTarget.valueAsNumber || 1))) })} /><small>strikes</small></span>
             </label>}
             {isSylas && has(techniques, /Standard Bearer/i) && <label className="melee-modifier-row" title={techniqueSource(/Standard Bearer/i, [/strike with[^.\n]*weapon damage[^.\n]*reiryoku investment\/2/i, /additional \+50% damage[^.\n]*6 individual souls/i])}>
-              <input type="checkbox" checked={standardBearer.enabled} onChange={(event) => setStandardBearer((current) => ({ ...current, enabled: event.currentTarget.checked }))} />
+              <input type="checkbox" checked={standardBearer.enabled} onChange={(event) => {
+                const enabled = event.currentTarget.checked
+                setStandardBearer((current) => ({ ...current, enabled }))
+              }} />
               <span><strong>Standard Bearer</strong><small>Weapon damage + Reiryoku/2 · +50% above 6 contributors</small></span>
               <span className="melee-value melee-value-pair">
-                <span><input type="number" min="0" step="1" value={standardBearer.reiryoku} onChange={(event) => setStandardBearer((current) => ({ ...current, reiryoku: Math.max(0, event.currentTarget.valueAsNumber || 0) }))} /><small>Rei</small></span>
-                <span><input type="number" min="0" step="1" value={standardBearer.contributors} onChange={(event) => setStandardBearer((current) => ({ ...current, contributors: Math.max(0, event.currentTarget.valueAsNumber || 0) }))} /><small>souls</small></span>
+                <span><input type="number" min="0" step="1" value={standardBearer.reiryoku} onChange={(event) => {
+                  const reiryoku = Math.max(0, event.currentTarget.valueAsNumber || 0)
+                  setStandardBearer((current) => ({ ...current, reiryoku }))
+                }} /><small>Rei</small></span>
+                <span><input type="number" min="0" step="1" value={standardBearer.contributors} onChange={(event) => {
+                  const contributors = Math.max(0, event.currentTarget.valueAsNumber || 0)
+                  setStandardBearer((current) => ({ ...current, contributors }))
+                }} /><small>souls</small></span>
               </span>
             </label>}
             {has(techniques, /Concentrated Force/i) && <ModifierCheck checked={concentrated} onChange={setConcentrated} title="Concentrated Force" detail="Spirit weapon damage x1.5" source={techniqueSource(/Concentrated Force/i, [/amplifies the damage dealt by his spirit weapon by 1\.5x/i])} />}
