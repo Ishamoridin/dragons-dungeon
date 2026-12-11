@@ -115,6 +115,14 @@ export function addDevelopmentType(campaignName: string, type: string): string {
 export const displayName = (record: Pick<CharacterSheetRecord, 'Name' | 'Essence'>): string =>
   record.Essence?.Alias ?? record.Name
 
+export const sheetTitleName = (record: Pick<CharacterSheetRecord, 'Name' | 'Essence'>): string => {
+  const alias = record.Essence?.Alias?.trim().toLowerCase()
+  const playerName = record.Essence?.PlayerName?.trim().toLowerCase()
+  const recordName = record.Name.trim().toLowerCase()
+  if (alias === 'gym' || playerName === 'giles yavin megatron' || recordName === 'giles yavin megatron') return 'GYM'
+  return displayName(record)
+}
+
 export const displayTags = (record: Pick<CharacterSheetRecord, 'Tags' | 'Essence'>): string[] => {
   const currentTitle = record.Essence?.Notes
     .find((note) => /^current title:/i.test(note.Title))

@@ -3,7 +3,7 @@ import './App.css'
 import Person from './character/Person'
 import type { Attribute } from './character/Attribute'
 import { SKILLS, type Skill } from './character/Skills'
-import { refreshCharacterSheets, syncCharacterSheetWithGoogleSheets, updateCharacterSheet, displayName, type CharacterSheetRecord } from './character/CharacterSheetDatabase'
+import { refreshCharacterSheets, syncCharacterSheetWithGoogleSheets, updateCharacterSheet, displayName, sheetTitleName, type CharacterSheetRecord } from './character/CharacterSheetDatabase'
 import { portraitShellClass, portraitStyle, type Portrait } from './character/Portrait'
 import { skinArtStyle } from './skins'
 import { getScreen, rememberScreen } from './character/ScreenState'
@@ -488,7 +488,9 @@ function App() {
         <header className="sheet-topbar">
           <div>
             <p className="eyebrow">{viewedEssence.CampaignName} · Essence</p>
-            <h1>{displayName(viewedEssence)}</h1>
+            {sheetTitleName(viewedEssence) === 'GYM'
+              ? <h1 className="gym-sheet-title" title={viewedEssence.Name}>GYM</h1>
+              : <h1>{sheetTitleName(viewedEssence)}</h1>}
           </div>
           <div className="topbar-actions">
             {sheetPicker}

@@ -1,5 +1,5 @@
-import { useEffect, useState } from 'react'
-import { BellRing, CalendarClock, Flag, GanttChart, Package, Pencil, Plus, Save, Skull, Swords, Users, type LucideIcon } from 'lucide-react'
+import { useEffect, useRef, useState } from 'react'
+import { BellRing, CalendarClock, Flag, GanttChart, Network, Package, Pencil, Plus, Save, Skull, Swords, Users, type LucideIcon } from 'lucide-react'
 import { loadResources, resourceList, saveResource } from './Api'
 import { onDataChanged, onEventNotification } from './Realtime'
 import EventCard from './EventCard'
@@ -29,6 +29,7 @@ import {
   placeholderAttributes,
   placeholderGrowth,
   displayName,
+  sheetTitleName,
   displayTags,
   softDeleteCharacterSheet,
   listDeletedCharacterSheets,
@@ -40,6 +41,7 @@ import {
 } from './CharacterSheetDatabase'
 import TransferModal from './TransferModal'
 import TimelineBoard from './TimelineBoard'
+import RelationshipsPanel from './RelationshipsPanel'
 import type { User } from './User'
 import PageSkinSelector from './PageSkinSelector'
 import type { PageSkin } from './PageSkin'
@@ -76,10 +78,10 @@ type DMConsoleProps = {
   onUserChange: (user: User) => Promise<void>
 }
 
-const CAMPAIGN_PAGES = ['Players', 'Factions', 'NPCs', 'Techniques', 'Items', 'Events', 'Timeline'] as const
-// Tabs show these icons instead of their names so all seven fit on one row; the name remains the tooltip and label.
+const CAMPAIGN_PAGES = ['Players', 'Factions', 'NPCs', 'Relationships', 'Techniques', 'Items', 'Events', 'Timeline'] as const
+// Tabs show these icons instead of their names so every section fits on one row; the name remains the tooltip and label.
 const CAMPAIGN_PAGE_ICONS: Record<(typeof CAMPAIGN_PAGES)[number], LucideIcon> = {
-  Players: Users, Factions: Flag, NPCs: Skull, Techniques: Swords, Items: Package, Events: CalendarClock, Timeline: GanttChart,
+  Players: Users, Factions: Flag, NPCs: Skull, Relationships: Network, Techniques: Swords, Items: Package, Events: CalendarClock, Timeline: GanttChart,
 }
 type CampaignPage = (typeof CAMPAIGN_PAGES)[number]
 
@@ -384,7 +386,9 @@ function PlayerSheetView({
         <header className="sheet-topbar">
           <div>
             <p className="eyebrow">{record.CampaignName} · Essence · Player sheet</p>
-            <h1>{record.Name}</h1>
+            {sheetTitleName(record) === 'GYM'
+              ? <h1 className="gym-sheet-title" title={record.Name}>GYM</h1>
+              : <h1>{sheetTitleName(record)}</h1>}
           </div>
           <div className="topbar-actions">
             <PageSkinSelector value={skin} onChange={onSkinChange} />
@@ -1206,6 +1210,7 @@ export default function DMConsole({ user, onSignOut, skin, onSkinChange, onUserC
   const [timeInputs, setTimeInputs] = useState<Record<string, string>>({})
   const [status, setStatus] = useState('Loading campaign records')
   const [error, setError] = useState('')
+  const campaignSaveQueue = useRef(new Map<string, Promise<void>>())
 
   const loadCharacters = async () => {
     try {
@@ -1354,10 +1359,16 @@ export default function DMConsole({ user, onSignOut, skin, onSkinChange, onUserC
     setError('')
   }
 
-  // Schedule and clock changes replace the campaign in state and save it to the campaigns resource.
+  // Schedule, clock and relationship changes replace state and save in order for each campaign.
   const persistCampaign = (next: Campaign) => {
     setCampaigns((items) => items.map((item) => item.Name === next.Name ? next : item))
-    saveResource('campaigns', next.Id, next.toData()).catch(() => setError('Unable to save the campaign schedule.'))
+    const data = next.toData()
+    const previous = campaignSaveQueue.current.get(next.Id) ?? Promise.resolve()
+    const queued = previous.catch(() => undefined).then(async () => { await saveResource('campaigns', next.Id, data) })
+    campaignSaveQueue.current.set(next.Id, queued)
+    void queued.catch(() => setError('Unable to save the campaign.')).finally(() => {
+      if (campaignSaveQueue.current.get(next.Id) === queued) campaignSaveQueue.current.delete(next.Id)
+    })
   }
 
   const scheduleEvent = (campaignName: string, input: Parameters<Campaign['scheduleEvent']>[0]) => {
@@ -1450,6 +1461,12 @@ export default function DMConsole({ user, onSignOut, skin, onSkinChange, onUserC
     ? characters.filter((record) => record.CampaignName === selectedCampaign.Name)
     : []
   const selectedFaction = selectedCampaign?.NPCs.find((group) => group.Faction === selectedFactionName) ?? null
+  const updateRelationships = (relationships: Campaign['Relationships']) => {
+    if (!selectedCampaign) return
+    const next = selectedCampaign.clone()
+    next.Relationships = relationships
+    persistCampaign(next)
+  }
 
   // NPC sheets are ordinary character records owned by the DM, tagged NPC and matched by name within the campaign.
   const npcSheetFor = (npc: Person): CharacterSheetRecord | null => selectedCampaign
@@ -1827,6 +1844,18 @@ export default function DMConsole({ user, onSignOut, skin, onSkinChange, onUserC
                   </section>
                 </div>
               </section>
+            )}
+
+            {campaignPage === 'Relationships' && (
+              <RelationshipsPanel
+                campaignName={selectedCampaign.Name}
+                characters={campaignCharacters}
+                factions={selectedCampaign.NPCs}
+                relationships={selectedCampaign.Relationships}
+                onChange={updateRelationships}
+                onOpenPlayerSheet={setPreviewCharacterId}
+                onOpenNpc={setSelectedNpc}
+              />
             )}
 
             {campaignPage === 'Events' && (
