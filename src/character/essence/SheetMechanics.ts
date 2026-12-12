@@ -25,6 +25,14 @@ const EXPLICITLY_HANDLED = /Concentrated Force|Critical Strike|Suffering Strike|
 const NON_MELEE_MECHANICS = /Trickster Tracking|Creative Cluster|Re-Layered Defense/i
 const SPELL_ONLY_MECHANICS = /Recursive Casting|Recursive Collapse/i
 
+export function splitEssenceTrait(details: string): { body: string; trait: string | null } {
+  const match = /(?:^|\n)\s*Essence trait:\s*/i.exec(details)
+  if (!match) return { body: details.trim(), trait: null }
+  const body = details.slice(0, match.index).trim()
+  const trait = details.slice(match.index + match[0].length).trim()
+  return { body, trait: trait || null }
+}
+
 export function sentenceContaining(text: string, index: number): string {
   const before = text.slice(0, index)
   const after = text.slice(index)
