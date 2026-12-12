@@ -11,15 +11,15 @@ export function developmentSetCount(damage: number): number {
   return Math.floor(Math.max(0, Number.isFinite(damage) ? damage : 0) / 100)
 }
 
-export function roll20DevelopmentCommand(kind: 'target-count' | 'development-gain', sides: 5 | 30, count: number): string {
+export function roll20DevelopmentCommand(sides: 5 | 30, count: number): string {
   const rolls = Number.isFinite(count) ? Math.max(0, Math.floor(count)) : 0
   if (rolls === 0) return ''
-  const label = kind === 'target-count' ? 'target count' : 'development gain'
-  return `/em Gym Partial Resero ${label}: ${Array.from({ length: rolls }, () => `[[1d${sides}]]`).join(' ')}`
+  const label = sides === 5 ? 'target counts' : 'development gains'
+  return `/roll ${rolls}d${sides} [Snowball: Overrun - ${label}]`
 }
 
 export function parseDevelopmentRollResults(text: string, sides: 5 | 30, expected: number): number[] {
-  const values = (text.match(/\d+/g) ?? []).map(Number)
+  const values = (text.match(/-?\d+(?:\.\d+)?/g) ?? []).map(Number)
   if (values.length !== expected) {
     throw new Error(`Paste exactly ${expected} results; found ${values.length}.`)
   }
@@ -27,6 +27,22 @@ export function parseDevelopmentRollResults(text: string, sides: 5 | 30, expecte
     throw new Error(`Each result must be a whole number from 1 to ${sides}.`)
   }
   return values
+}
+
+export function groupDevelopmentGains(targetCounts: number[], gains: number[]): number[][] {
+  if (targetCounts.some((count) => !Number.isInteger(count) || count < 1 || count > 5)) {
+    throw new Error('Each target count must be a whole number from 1 to 5.')
+  }
+  const expected = targetCounts.reduce((total, count) => total + count, 0)
+  if (gains.length !== expected || gains.some((gain) => !Number.isInteger(gain) || gain < 1 || gain > 30)) {
+    throw new Error(`Enter exactly ${expected} development gains from 1 to 30.`)
+  }
+  let offset = 0
+  return targetCounts.map((count) => {
+    const set = gains.slice(offset, offset + count)
+    offset += count
+    return set
+  })
 }
 
 export function assignDevelopmentTargets(

@@ -4,6 +4,7 @@ import type { SheetChange } from './EssenceChanges'
 import {
   assignDevelopmentTargets,
   developmentSetCount,
+  groupDevelopmentGains,
   parseDevelopmentRollResults,
   roll20DevelopmentCommand,
   type GymDevelopmentTarget,
@@ -12,7 +13,7 @@ import {
 type DevelopmentSet = {
   Id: string
   TargetCount: number
-  Gain: number
+  Gains: number[]
   AssignedTargets?: string[]
 }
 
@@ -39,13 +40,22 @@ export default function GymDevelopmentRolls({
   const [sets, setSets] = useState<DevelopmentSet[]>([])
   const [manualChoices, setManualChoices] = useState<Record<string, string[]>>({})
   const [favoriteOffset, setFavoriteOffset] = useState(0)
-  const [copyState, setCopyState] = useState<'target' | 'gain' | ''>('')
+  const [copied, setCopied] = useState<'d5' | 'd30' | ''>('')
   const [applying, setApplying] = useState(false)
   const [error, setError] = useState('')
   const [status, setStatus] = useState('')
   const triggerCount = developmentSetCount(damage)
-  const targetCommand = useMemo(() => roll20DevelopmentCommand('target-count', 5, triggerCount), [triggerCount])
-  const gainCommand = useMemo(() => roll20DevelopmentCommand('development-gain', 30, triggerCount), [triggerCount])
+  const targetCommand = useMemo(() => roll20DevelopmentCommand(5, triggerCount), [triggerCount])
+  const parsedTargets = useMemo((): { counts: number[]; error: '' } | { counts: null; error: string } => {
+    if (triggerCount === 0 || !targetResults.trim()) return { counts: null, error: '' }
+    try {
+      return { counts: parseDevelopmentRollResults(targetResults, 5, triggerCount), error: '' }
+    } catch (reason) {
+      return { counts: null, error: reason instanceof Error ? reason.message : 'Unable to read the 1d5 results.' }
+    }
+  }, [targetResults, triggerCount])
+  const gainCount = parsedTargets.counts?.reduce((total, count) => total + count, 0) ?? 0
+  const gainCommand = useMemo(() => roll20DevelopmentCommand(30, gainCount), [gainCount])
   const targetsByKey = new Map(targets.map((target) => [target.Key, target]))
   const favoriteSignature = favorites.map((target) => target.Key).join('|')
 
@@ -53,17 +63,17 @@ export default function GymDevelopmentRolls({
     setFavoriteOffset(0)
   }, [favoriteSignature])
 
-  const copyCommand = async (command: string, kind: 'target' | 'gain') => {
+  const copyCommand = async (command: string, die: 'd5' | 'd30') => {
     try {
       await navigator.clipboard.writeText(command)
-      setCopyState(kind)
+      setCopied(die)
       setError('')
-      setStatus(`Copied the ${kind === 'target' ? '1d5 target-count' : '1d30 development-gain'} Roll20 syntax.`)
+      setStatus(`Copied the Snowball: Overrun ${die} Roll20 syntax.`)
     } catch {
-      setCopyState('')
+      setCopied('')
       setError('Could not copy to the clipboard. Select and copy the Roll20 syntax directly.')
     }
-    window.setTimeout(() => setCopyState(''), 1500)
+    window.setTimeout(() => setCopied(''), 1500)
   }
 
   const loadResults = () => {
@@ -73,16 +83,18 @@ export default function GymDevelopmentRolls({
     }
     try {
       const targetCounts = parseDevelopmentRollResults(targetResults, 5, triggerCount)
-      const gains = parseDevelopmentRollResults(gainResults, 30, triggerCount)
+      const gainCount = targetCounts.reduce((total, count) => total + count, 0)
+      const gains = parseDevelopmentRollResults(gainResults, 30, gainCount)
+      const gainSets = groupDevelopmentGains(targetCounts, gains)
       setSets(targetCounts.map((count, index) => ({
         Id: crypto.randomUUID(),
         TargetCount: count,
-        Gain: gains[index],
+        Gains: gainSets[index],
       })))
       setManualChoices({})
       setFavoriteOffset(0)
       setError('')
-      setStatus(`Loaded ${triggerCount} sets. Each set applies its 1d30 result to the number of unique developments rolled on 1d5.`)
+      setStatus(`Loaded ${triggerCount} sets with ${gainCount} individual development gains.`)
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : 'Unable to read the pasted Roll20 results.')
     }
@@ -106,11 +118,11 @@ export default function GymDevelopmentRolls({
     const selected = targetKeys.map((key) => targetsByKey.get(key))
     const validTargets = selected.filter((target): target is GymDevelopmentTarget => target !== undefined)
     if (validTargets.length !== selected.length) return null
-    return validTargets.map((target) => ({
+    return validTargets.map((target, index) => ({
       kind: target.Kind,
       id: target.Id,
       name: target.Name,
-      amount: set.Gain,
+      amount: set.Gains[index],
       purpose: 'Gym Partial Resero development gain',
     }))
   }
@@ -130,7 +142,7 @@ export default function GymDevelopmentRolls({
         return false
       }
       setSets((current) => current.map((item) => item.Id === set.Id ? { ...item, AssignedTargets: targetKeys } : item))
-      setStatus(`Spent this set: +${set.Gain} development on ${targetKeys.map((key) => targetsByKey.get(key)?.Name ?? key).join(', ')}.`)
+      setStatus(`Spent this set: ${targetKeys.map((key, index) => `${targetsByKey.get(key)?.Name ?? key} +${set.Gains[index]}`).join(', ')}.`)
       return true
     } catch {
       setError('The development gains could not be saved; the set remains unspent.')
@@ -206,7 +218,7 @@ export default function GymDevelopmentRolls({
           <h2 id="gym-development-title">Gym Partial Resero Development</h2>
         </div>
       </header>
-      <p className="essence-note">For every 100 Willpower damage inflicted, roll 1d5 for the number of unique developments and 1d30 for the fixed gain each receives. A development can be selected once per set, for up to {triggerCount} gains in this batch.</p>
+      <p className="essence-note">For every 100 Willpower damage inflicted, roll 1d5 to determine the number of unique developments, then roll a separate 1d30 gain for each. A development can be selected once per set, for up to {triggerCount} gains in this batch.</p>
 
       <label className="gym-development-damage">
         <span>Willpower damage inflicted</span>
@@ -219,6 +231,7 @@ export default function GymDevelopmentRolls({
           onChange={(event) => {
             const value = event.currentTarget.valueAsNumber
             setDamage(Number.isFinite(value) ? Math.max(0, Math.floor(value)) : 0)
+            setGainResults('')
           }}
         />
         <small>{triggerCount} set{triggerCount === 1 ? '' : 's'} of rolls</small>
@@ -239,35 +252,40 @@ export default function GymDevelopmentRolls({
         </div>
         : <p className="essence-note">Star Development entries below to prioritize them; if none are selected, all targets are chosen at random.</p>}
 
-      <div className="gym-development-rolls">
-        <div className="gym-development-roll">
-          <label htmlFor="gym-target-roll-command">Target-count rolls (1d5)</label>
-          <small>{triggerCount} roll{triggerCount === 1 ? '' : 's'}</small>
-          <textarea id="gym-target-roll-command" value={targetCommand} readOnly rows={2} aria-label="Roll20 syntax for target-count rolls" />
-          <button type="button" disabled={!targetCommand} onClick={() => void copyCommand(targetCommand, 'target')}>
-            {copyState === 'target' ? <><ClipboardCheck size={14} /> Copied</> : 'Copy Roll20 syntax'}
-          </button>
-        </div>
-        <div className="gym-development-roll">
-          <label htmlFor="gym-gain-roll-command">Development-gain rolls (1d30)</label>
-          <small>{triggerCount} roll{triggerCount === 1 ? '' : 's'}</small>
-          <textarea id="gym-gain-roll-command" value={gainCommand} readOnly rows={2} aria-label="Roll20 syntax for development-gain rolls" />
-          <button type="button" disabled={!gainCommand} onClick={() => void copyCommand(gainCommand, 'gain')}>
-            {copyState === 'gain' ? <><ClipboardCheck size={14} /> Copied</> : 'Copy Roll20 syntax'}
-          </button>
-        </div>
+      <div className="gym-development-roll">
+        <label htmlFor="gym-target-roll-command">1. Snowball: Overrun d5 rolls</label>
+        <small>{triggerCount} d5 {triggerCount === 1 ? 'die' : 'dice'}</small>
+        <textarea id="gym-target-roll-command" value={targetCommand} readOnly rows={2} aria-label="Roll20 syntax for d5 rolls" />
+        <button type="button" disabled={!targetCommand} onClick={() => void copyCommand(targetCommand, 'd5')}>
+          {copied === 'd5' ? <><ClipboardCheck size={14} /> Copied</> : 'Copy d5 Roll20 syntax'}
+        </button>
       </div>
-
       <div className="gym-development-paste">
         <label>
-          Paste the 1d5 results
-          <textarea value={targetResults} disabled={sets.length > 0} rows={2} placeholder="Paste the target-count results from Roll20" onChange={(event) => setTargetResults(event.currentTarget.value)} />
-        </label>
-        <label>
-          Paste the 1d30 results
-          <textarea value={gainResults} disabled={sets.length > 0} rows={2} placeholder="Paste the development-gain results from Roll20" onChange={(event) => setGainResults(event.currentTarget.value)} />
+          2. Paste the individual d5 results
+          <textarea value={targetResults} disabled={sets.length > 0} rows={2} placeholder="Paste the d5 dice results from Roll20" onChange={(event) => {
+            setTargetResults(event.currentTarget.value)
+            setGainResults('')
+          }} />
+          {parsedTargets.error && <small className="gym-development-error" role="status">{parsedTargets.error}</small>}
         </label>
       </div>
+
+      <div className="gym-development-roll">
+        <label htmlFor="gym-gain-roll-command">3. Snowball: Overrun d30 rolls</label>
+        <small>{gainCount} d30 {gainCount === 1 ? 'die' : 'dice'}{!parsedTargets.counts && ' (paste the d5 results first)'}</small>
+        <textarea id="gym-gain-roll-command" value={gainCommand} readOnly rows={2} aria-label="Roll20 syntax for d30 rolls" />
+        <button type="button" disabled={!gainCommand} onClick={() => void copyCommand(gainCommand, 'd30')}>
+          {copied === 'd30' ? <><ClipboardCheck size={14} /> Copied</> : 'Copy d30 Roll20 syntax'}
+        </button>
+      </div>
+      <div className="gym-development-paste">
+        <label>
+          4. Paste the individual d30 results
+          <textarea value={gainResults} disabled={sets.length > 0} rows={2} placeholder="Paste the d30 dice results from Roll20" onChange={(event) => setGainResults(event.currentTarget.value)} />
+        </label>
+      </div>
+      <p className="essence-note">Copy the individual dice results from each Roll20 roll, not the total. The d5 results determine the number of d30s and how their results are grouped into sets.</p>
       <div className="gym-development-actions">
         <button type="button" disabled={triggerCount < 1 || sets.length > 0} onClick={loadResults}>Load roll results as tokens</button>
         {sets.length > 0 && <button type="button" disabled={applying} onClick={clearBatch}>Start a new damage batch</button>}
@@ -276,20 +294,20 @@ export default function GymDevelopmentRolls({
 
       {sets.length > 0 && <div className="gym-development-sets">
         <h3>Development tokens</h3>
-        <p className="essence-note">Each token is one set: its 1d5 is the number of distinct targets, and its 1d30 is added to each target.</p>
+        <p className="essence-note">Each set assigns its individual 1d30 gains, in order, to distinct targets.</p>
         {sets.map((set, setIndex) => {
           const choices = manualChoices[set.Id] ?? Array.from({ length: set.TargetCount }, () => '')
           const assignedNames = set.AssignedTargets?.map((key) => targetsByKey.get(key)?.Name ?? key) ?? []
           return <article className="gym-development-set" key={set.Id}>
-            <strong>Set {setIndex + 1}: {set.TargetCount} unique target{set.TargetCount === 1 ? '' : 's'} · +{set.Gain} each</strong>
+            <strong>Set {setIndex + 1}: {set.TargetCount} unique target{set.TargetCount === 1 ? '' : 's'} · {set.Gains.map((gain) => `+${gain}`).join(', ')}</strong>
             {set.AssignedTargets
-              ? <small role="status">Spent on {assignedNames.join(', ')}</small>
+              ? <small role="status">Spent on {assignedNames.map((name, index) => `${name} +${set.Gains[index]}`).join(', ')}</small>
               : <>
                 <div className="gym-development-manual-targets">
                   {choices.map((choice, choiceIndex) => {
                     const usedByOtherChoice = choices.filter((_, index) => index !== choiceIndex)
                     return <label key={choiceIndex}>
-                      Target {choiceIndex + 1}
+                      Target {choiceIndex + 1} (+{set.Gains[choiceIndex]})
                       <select value={choice} disabled={!onApplyChanges || applying} onChange={(event) => setManualChoice(set, choiceIndex, event.currentTarget.value)}>
                         <option value="">Choose a Development</option>
                         {targets.filter((target) => !usedByOtherChoice.includes(target.Key)).map((target) => <option key={target.Key} value={target.Key}>{target.Name}</option>)}
