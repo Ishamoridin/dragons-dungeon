@@ -766,7 +766,7 @@ export function EssenceSheetBody({
   )
 
   return (
-    <div className="essence-sheet">
+    <div className="essence-sheet" data-development-tab={tab === 'development' || undefined}>
       {developmentOpen && development && (
         <DevelopmentDialog
           campaignName={development.campaignName}

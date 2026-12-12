@@ -5,7 +5,8 @@ import SpellOptionsModal from './SpellOptionsModal'
 import { d20Roll, maxRoll, scaleRoll, toRoll, type Roll } from './Roll20'
 import { ATTRIBUTE_GROUPS, ESSENCE_ATTRIBUTES, ESSENCE_SKILLS, isGymCharacter, isReseroUnlocked, weaponFormBonus, type EssenceDerived, type ReseroStage } from './EssenceSystem'
 import type { EssenceCharacterData } from './EssenceTypes'
-import { movementFor, rollModifiersFor, sheetRuleModifiers, type RollTarget } from './SheetMechanics'
+import { movementFor, rollModifiersFor, sheetRuleModifiers, splitEssenceTrait, type RollTarget } from './SheetMechanics'
+import { sheetProtections } from './SheetProtections'
 
 export type ResourceKey = 'hp' | 'reiryoku' | 'willpower'
 export type CurrentValues = Partial<Record<ResourceKey, number>>
@@ -51,15 +52,6 @@ const KINDS: ActionKind[] = ['basic', 'major', 'minor', 'full', 'reaction']
 type StatsKind = 'attributes' | 'skills' | 'combat'
 const STATS_LABELS: Record<StatsKind, string> = { attributes: 'Attributes', skills: 'Skills', combat: 'Combat stats' }
 const tagName = (tag: string) => ESSENCE_ATTRIBUTES.find((attribute) => attribute.Tag === tag)?.Name ?? tag
-
-// Resero details end with an "Essence trait:" section on the workbook; split it off so it can be shown selectively.
-export function splitEssenceTrait(details: string): { body: string; trait: string | null } {
-  const match = /(?:^|\n)\s*Essence trait:\s*/i.exec(details)
-  if (!match) return { body: details.trim(), trait: null }
-  const body = details.slice(0, match.index).trim()
-  const trait = details.slice(match.index + match[0].length).trim()
-  return { body, trait: trait || null }
-}
 
 const isBlank = (text: string) => !text || /^(n\/a|not applicable|passive)$/i.test(text.trim())
 
@@ -299,6 +291,7 @@ export function EssenceCombatModule({
   const [choices, setChoices] = useState<Record<string, string>>({})
 
   const actions = buildActions(data, stats)
+  const protections = sheetProtections(data, stats.reseroActive?.stages ?? [], reseroStage, activeWeapons)
   const reiryoku = clampCurrent(current.reiryoku, stats.maxReiryoku)
   const willpower = clampCurrent(current.willpower, stats.maxWillpower)
 
@@ -568,6 +561,25 @@ export function EssenceCombatModule({
         {nearbyMajorActions > 0 && <div><span>Major actions</span><strong>{1 + nearbyMajorActions}</strong><small>Spire-Kin: 1 per 5 nearby Zodiac</small></div>}
         {extraMinor > 0 && <div><span>Minor actions</span><strong>{1 + extraMinor}</strong><small>{stats.weaponForms.filter((form) => form.extraMinorActions).map((form) => form.name).join(', ')}</small></div>}
       </div>
+
+      <section className="essence-protections" aria-labelledby="essence-protections-title">
+        <h3 id="essence-protections-title">Immunities &amp; resistances</h3>
+        <p className="essence-note">Possible protections found in the sheet. Check the source text, recipient and conditions; abilities may require activation.</p>
+        {protections.length === 0
+          ? <p className="essence-note">No matching protections found in the sheet.</p>
+          : (['Immunities', 'Resistances & damage reduction'] as const).map((group) => {
+            const entries = protections.filter((entry) => entry.group === group)
+            return entries.length > 0 && <div key={group}>
+              <h4>{group}</h4>
+              <ul className="essence-protection-list">
+                {entries.map((entry) => <li key={entry.id}>
+                  <small>{entry.source}{entry.context ? ` · ${entry.context}` : ''}</small>
+                  <p>{entry.text}</p>
+                </li>)}
+              </ul>
+            </div>
+          })}
+      </section>
 
       {message && <p className="essence-note" role="status">{message}</p>}
 
