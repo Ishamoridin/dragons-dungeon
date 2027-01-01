@@ -96,8 +96,8 @@ export function sheetProtections(
     // Remove injuries with Divine Sign from protections
     const filtered = protections.filter((p) => {
       if (p.group !== 'Immunities') return true
-      // Remove entries that came from Divine Sign injuries
-      return !divineSignInjuries.some((inj) => p.text.includes(inj.Location || ''))
+      // Remove entries that came from Divine Sign injuries by checking source
+      return !divineSignInjuries.some((inj) => p.source === `Injury: ${inj.Name || inj.Location}`)
     })
 
     // Add single consolidated entry
