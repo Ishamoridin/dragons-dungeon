@@ -233,6 +233,9 @@ export function organizeResistances(protections: Array<{ text: string; source: s
   ]
 
   protections.forEach((protection) => {
+    // Skip Whisper of a Friend - not actual resistance
+    if (/whisper.*friend/i.test(protection.source)) return
+
     DAMAGE_TYPES_LIST.forEach((dmgType) => {
       const pattern = new RegExp(`\\b${dmgType}\\b`, 'i')
       if (pattern.test(protection.text)) {
