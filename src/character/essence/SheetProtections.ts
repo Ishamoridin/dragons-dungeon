@@ -87,25 +87,24 @@ export function sheetProtections(
     }))
   })
 
-  // Consolidate Divine Sign immunities into a single entry with injury slots
-  const divineSignEntries = protections.filter((p) => p.source === 'Essence: Divine Sign' && p.group === 'Immunities')
+  // Consolidate all Divine Sign immunity entries into a single entry
+  const divineSignEntries = protections.filter(
+    (p) => p.group === 'Immunities' && /divine\s+sign/i.test(p.source + ' ' + p.text)
+  )
 
-  if (divineSignEntries.length > 0) {
-    // Extract injury slots that have Divine Sign immunity from the injuries data
+  if (divineSignEntries.length > 1) {
+    // Extract injury slots from the character's injuries data
     const immuneSlots = new Set<string>()
     ;(data.Injuries ?? []).forEach((injury) => {
-      if (
-        injury.Result &&
-        /divine\s+sign|immune|invulnerable|cannot be (?:harmed|damaged|injured)/i.test(injury.Result)
-      ) {
-        if (injury.Location) {
-          immuneSlots.add(injury.Location)
-        }
+      if (injury.Result && /divine\s+sign/i.test(injury.Result) && injury.Location) {
+        immuneSlots.add(injury.Location)
       }
     })
 
     // Remove all Divine Sign immunity entries
-    const filtered = protections.filter((p) => !(p.source === 'Essence: Divine Sign' && p.group === 'Immunities'))
+    const filtered = protections.filter(
+      (p) => !(p.group === 'Immunities' && /divine\s+sign/i.test(p.source + ' ' + p.text))
+    )
 
     // Create a single consolidated entry
     if (immuneSlots.size > 0) {
@@ -114,14 +113,14 @@ export function sheetProtections(
         .map((s) => s.charAt(0).toUpperCase() + s.slice(1))
         .join(', ')
       filtered.push({
-        id: 'divine-sign-consolidated-injuries',
+        id: 'divine-sign-consolidated',
         group: 'Immunities',
         source: 'Essence: Divine Sign',
-        context: `${immuneSlots.size} injury slot${immuneSlots.size === 1 ? '' : 's'} immune`,
-        text: slotsList,
+        context: `${immuneSlots.size} injury slot${immuneSlots.size === 1 ? '' : 's'} protected`,
+        text: `Immune to injuries on: ${slotsList}`,
       })
-    } else if (divineSignEntries.length > 0) {
-      // Fallback: if no injury locations found, just create a generic immunity entry
+    } else {
+      // Fallback: generic immunity entry
       filtered.push({
         id: 'divine-sign-consolidated',
         group: 'Immunities',
