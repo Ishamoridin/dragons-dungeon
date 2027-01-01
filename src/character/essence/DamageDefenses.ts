@@ -219,6 +219,9 @@ export function organizeImmunities(protections: Array<{ text: string; source: st
     DAMAGE_TYPES_LIST.forEach((dmgType) => {
       const pattern = new RegExp(`\\b${dmgType}\\b`, 'i')
       if (pattern.test(protection.text)) {
+        // Skip Reishi mentions that are about poisoning state, not damage
+        if (dmgType.toLowerCase() === 'reishi' && /poison/i.test(protection.text)) return
+
         const key = dmgType.toLowerCase()
         if (!damageTypeMap.has(key)) {
           damageTypeMap.set(key, {
