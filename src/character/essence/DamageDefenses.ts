@@ -263,6 +263,9 @@ export function organizeResistances(protections: Array<{ text: string; source: s
         // Skip Willpower mentions that are just costs or losses, not resistances
         if (dmgType.toLowerCase() === 'willpower' && /rind.*resistance|pay|loses?|cost/i.test(protection.text)) return
 
+        // Skip Rind and Resistance - it's technique-specific resistance, not blanket damage reduction
+        if (/rind.*resistance/i.test(protection.source)) return
+
         // Try to extract reduction percentage from common patterns
         let reduction = '50%'
         const percentMatch = protection.text.match(/(\d+)%(?:\s+less|(?:\s+reduction)?|\s+damage)/i)
@@ -270,6 +273,11 @@ export function organizeResistances(protections: Array<{ text: string; source: s
           reduction = `${percentMatch[1]}% reduction`
         } else if (/halved|half/i.test(protection.text)) {
           reduction = '50% reduction'
+        }
+
+        // Add context for True damage that doesn't apply to spirit/soul-based damage
+        if (dmgType.toLowerCase() === 'true' && /non-spirit|non-soul/i.test(protection.text)) {
+          reduction = '50% reduction (non-spirit/soul only)'
         }
 
         const key = dmgType.toLowerCase()
