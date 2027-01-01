@@ -93,6 +93,18 @@ export function sheetProtections(
   )
 
   if (divineSignInjuries.length > 1) {
+    // Debug: log what we're looking for
+    console.log('Divine Sign injuries:', divineSignInjuries.map(inj => ({
+      Name: inj.Name,
+      Location: inj.Location,
+      Result: inj.Result,
+      expectedSource: `Injury: ${inj.Name || inj.Location}`
+    })))
+    console.log('Protection entries before filtering:', protections.filter(p => p.group === 'Immunities').map(p => ({
+      source: p.source,
+      text: p.text
+    })))
+
     // Remove injuries with Divine Sign from protections
     const filtered = protections.filter((p) => {
       if (p.group !== 'Immunities') return true
