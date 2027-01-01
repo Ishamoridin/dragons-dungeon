@@ -3868,44 +3868,47 @@ h1 {
 .essence-defenses {
   grid-column: 1 / -1;
   margin-top: 12px;
-  padding: 12px;
+  padding: 14px;
   border: 1px solid var(--skin-border, rgba(255, 255, 255, 0.12));
   border-radius: 8px;
   background: var(--skin-control-bg, rgba(255, 255, 255, 0.02));
 }
 
 .essence-defenses h3 {
-  margin: 0 0 8px;
-  font-size: 0.95rem;
+  margin: 0 0 12px;
+  font-size: 1rem;
   color: var(--text-h, #f3f4f6);
+  font-weight: 600;
 }
 
 .essence-defense-list {
   display: flex;
   flex-direction: column;
-  gap: 2px;
-  font-size: 0.85rem;
+  gap: 6px;
 }
 
 .essence-defense-row {
   display: grid;
   grid-template-columns: 1fr auto;
   align-items: center;
-  gap: 12px;
-  padding: 6px 8px;
+  gap: 16px;
+  padding: 8px 10px;
   border-radius: 4px;
   cursor: help;
   transition: background-color 0.2s;
   background: rgba(255, 255, 255, 0.02);
-  border-left: 3px solid transparent;
+  border-left: 4px solid transparent;
+  min-height: 32px;
 }
 
 .essence-defense-row:hover {
-  background: rgba(255, 255, 255, 0.05);
+  background: rgba(255, 255, 255, 0.06);
 }
 
 .essence-defense-type {
-  font-weight: 500;
+  font-weight: 600;
+  font-size: 0.95rem;
+  color: var(--text-h, #f3f4f6);
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -3914,7 +3917,11 @@ h1 {
 
 .essence-defense-desc {
   flex-shrink: 0;
+  font-size: 0.9rem;
+  font-weight: 500;
   font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
   white-space: nowrap;
 }
 
