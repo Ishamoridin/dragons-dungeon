@@ -3835,6 +3835,36 @@ h1 {
   overflow-wrap: anywhere;
 }
 
+.essence-protection-types {
+  margin-bottom: 12px;
+}
+
+.essence-type-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.essence-type-tag {
+  display: inline-block;
+  padding: 4px 8px;
+  background: var(--skin-accent, rgba(137, 103, 255, 0.2));
+  border: 1px solid var(--skin-accent, rgba(137, 103, 255, 0.4));
+  border-radius: 4px;
+  font-size: 0.8rem;
+  text-transform: capitalize;
+}
+
+.essence-protection-effects {
+  margin-top: 8px;
+}
+
+.essence-protection-effects .essence-protection-list li {
+  cursor: help;
+  font-size: 0.85rem;
+  line-height: 1.4;
+}
+
 .essence-defenses {
   grid-column: 1 / -1;
   margin-top: 12px;

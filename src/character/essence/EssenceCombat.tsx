@@ -568,20 +568,51 @@ export function EssenceCombatModule({
 
       <section className="essence-protections" aria-labelledby="essence-protections-title">
         <h3 id="essence-protections-title">Immunities &amp; resistances</h3>
-        <p className="essence-note">Possible protections found in the sheet. Check the source text, recipient and conditions; abilities may require activation.</p>
+        <p className="essence-note">Detected protections from the sheet.</p>
         {protections.length === 0
           ? <p className="essence-note">No matching protections found in the sheet.</p>
           : (['Immunities', 'Resistances & damage reduction'] as const).map((group) => {
             const entries = protections.filter((entry) => entry.group === group)
-            return entries.length > 0 && <div key={group}>
-              <h4>{group}</h4>
-              <ul className="essence-protection-list">
-                {entries.map((entry) => <li key={entry.id}>
-                  <small>{entry.source}{entry.context ? ` · ${entry.context}` : ''}</small>
-                  <p>{entry.text}</p>
-                </li>)}
-              </ul>
-            </div>
+            if (entries.length === 0) return null
+
+            const damageTypes = new Set<string>()
+            const effects: { text: string; source: string; context: string }[] = []
+
+            entries.forEach((entry) => {
+              const dmgMatch = entry.text.match(/\b(fire|cold|lightning|physical|magical|reiatsu|reiryoku|reishi|willpower|true|piercing|slashing|blunt|holy|shadow|water|earth|wind)\b/gi)
+              if (dmgMatch) {
+                dmgMatch.forEach((type) => damageTypes.add(type.toLowerCase()))
+              }
+              effects.push({ text: entry.text, source: entry.source, context: entry.context })
+            })
+
+            return (
+              <div key={group}>
+                <h4>{group}</h4>
+                {damageTypes.size > 0 && (
+                  <div className="essence-protection-types">
+                    <strong style={{ fontSize: '0.85rem', display: 'block', marginBottom: '4px' }}>Damage types:</strong>
+                    <div className="essence-type-list">
+                      {Array.from(damageTypes).sort().map((type) => (
+                        <span key={type} className="essence-type-tag">{type}</span>
+                      ))}
+                    </div>
+                  </div>
+                )}
+                {effects.length > 0 && (
+                  <div className="essence-protection-effects">
+                    <strong style={{ fontSize: '0.85rem', display: 'block', marginBottom: '4px' }}>Effects:</strong>
+                    <ul className="essence-protection-list">
+                      {effects.map((eff, idx) => (
+                        <li key={`${group}-${idx}`} title={`${eff.source}${eff.context ? ` · ${eff.context}` : ''}`}>
+                          {eff.text}
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
+              </div>
+            )
           })}
       </section>
 
