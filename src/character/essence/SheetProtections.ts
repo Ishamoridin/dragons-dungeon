@@ -115,16 +115,16 @@ export function sheetProtections(
       filtered.push({
         id: 'divine-sign-consolidated',
         group: 'Immunities',
-        source: 'Essence: Divine Sign',
-        context: `${immuneSlots.size} injury slot${immuneSlots.size === 1 ? '' : 's'} protected`,
-        text: `Immune to injuries on: ${slotsList}`,
+        source: 'Divine Sign - Injury Immunities',
+        context: slotsList,
+        text: `${immuneSlots.size} body part${immuneSlots.size === 1 ? '' : 's'} protected from injury`,
       })
     } else {
       // Fallback: generic immunity entry
       filtered.push({
         id: 'divine-sign-consolidated',
         group: 'Immunities',
-        source: 'Essence: Divine Sign',
+        source: 'Divine Sign - Injury Immunities',
         context: 'Divine protection',
         text: 'Immune to injuries',
       })
