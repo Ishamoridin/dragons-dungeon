@@ -264,7 +264,7 @@ export function organizeResistances(protections: Array<{ text: string; source: s
         if (dmgType.toLowerCase() === 'willpower' && /rind.*resistance|pay|loses?|cost/i.test(protection.text)) return
 
         // Skip Rind and Resistance - it's technique-specific resistance, not blanket damage reduction
-        if (/rind.*resistance/i.test(protection.source)) return
+        if (/rind\s+and\s+resistance|vexorion/i.test(protection.source)) return
 
         // Try to extract reduction percentage from common patterns
         let reduction = '50%'
