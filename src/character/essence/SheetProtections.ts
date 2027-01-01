@@ -30,6 +30,11 @@ export function sheetProtections(
   activeStage: EssenceResero['Stage'] | null,
   activeWeapons: string[],
 ): SheetProtection[] {
+  // Find Divine Sign injuries before processing
+  const divineSignInjuries = (data.Injuries ?? []).filter(
+    (injury) => injury.Result && /divine\s+sign/i.test(injury.Result)
+  )
+
   const sources: Source[] = [
     { id: 'concept', source: 'Character concept', context: '', texts: [data.Concept] },
     { id: 'zodiac-passive', source: `Zodiac: ${data.Zodiac.Name || data.Zodiac.Essence}`, context: 'Passive', texts: [data.Zodiac.Passive] },
@@ -58,7 +63,10 @@ export function sheetProtections(
     })),
     ...data.Notes.map((item, index) => ({ id: `note:${index}`, source: `Other Note: ${item.Title}`, context: '', texts: [item.Title, item.Body] })),
     ...(data.Statuses ?? []).map((item, index) => ({ id: `status:${index}`, source: `Status: ${item.Name}`, context: item.Duration, texts: [item.Name, item.Rules] })),
-    ...(data.Injuries ?? []).map((item, index) => ({ id: `injury:${index}`, source: `Injury: ${item.Name || item.Location}`, context: item.Duration, texts: [item.Name, item.Result] })),
+    // Filter out Divine Sign injuries if we're consolidating
+    ...(divineSignInjuries.length > 1
+      ? []
+      : (data.Injuries ?? []).map((item, index) => ({ id: `injury:${index}`, source: `Injury: ${item.Name || item.Location}`, context: item.Duration, texts: [item.Name, item.Result] }))),
     ...data.Armour.map((item, index) => ({ id: `armour:${index}`, source: `Armour: ${item.Name}`, context: item.Slot, texts: [item.Name, item.Type] })),
     ...(data.Inventory ?? []).map((item, index) => ({ id: `inventory:${index}`, source: `Inventory: ${item.Name}`, context: `Quantity ${item.Quantity}`, texts: [item.Name] })),
     ...data.Essences.map((item, index) => ({ id: `essence:${index}`, source: `Essence: ${item.Name}`, context: '', texts: [item.Name, ...(item.Markers ?? [])] })),
@@ -87,27 +95,8 @@ export function sheetProtections(
     }))
   })
 
-  // Consolidate all Divine Sign immunity entries into a single entry
-  const divineSignInjuries = (data.Injuries ?? []).filter(
-    (injury) => injury.Result && /divine\s+sign/i.test(injury.Result)
-  )
-
-  console.log('Divine Sign injuries found:', divineSignInjuries.length)
-
-  // Log sample protections to see what we're working with
-  const injuryProtections = protections.filter(p => p.source.startsWith('Injury:') && p.group === 'Immunities')
-  console.log('Injury protections found:', injuryProtections.length, injuryProtections.slice(0, 3))
-
+  // Add consolidated Divine Sign entry if needed
   if (divineSignInjuries.length > 1) {
-    // Remove injuries with Divine Sign from protections
-    // Check if protection is from a Divine Sign injury: source starts with "Injury: " and text is "Divine Sign - Immune"
-    const filtered = protections.filter((p) => {
-      if (p.group !== 'Immunities') return true
-      // Remove entries that are Divine Sign immunities from injuries
-      return !(p.source.startsWith('Injury: ') && p.text === 'Divine Sign - Immune')
-    })
-
-    // Add single consolidated entry
     const slots = divineSignInjuries
       .map((inj) => inj.Location)
       .filter(Boolean)
@@ -115,15 +104,13 @@ export function sheetProtections(
       .map((s) => s.charAt(0).toUpperCase() + s.slice(1))
       .join(', ')
 
-    filtered.push({
+    protections.push({
       id: 'divine-sign-consolidated',
       group: 'Immunities',
       source: 'Divine Sign - Injury Immunities',
       context: slots,
       text: `${divineSignInjuries.length} body part${divineSignInjuries.length === 1 ? '' : 's'} protected from injury`,
     })
-
-    return filtered
   }
 
   return protections
