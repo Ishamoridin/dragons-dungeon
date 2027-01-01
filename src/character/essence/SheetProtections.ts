@@ -30,16 +30,6 @@ export function sheetProtections(
   activeStage: EssenceResero['Stage'] | null,
   activeWeapons: string[],
 ): SheetProtection[] {
-  // Find Divine Sign injuries before processing
-  const divineSignInjuries = (data.Injuries ?? []).filter(
-    (injury) => injury.Result && /divine\s+sign/i.test(injury.Result)
-  )
-
-  // Store in window for debugging
-  if (typeof window !== 'undefined') {
-    (window as any).debugDivineSign = { count: divineSignInjuries.length, injuries: divineSignInjuries }
-  }
-
   const sources: Source[] = [
     { id: 'concept', source: 'Character concept', context: '', texts: [data.Concept] },
     { id: 'zodiac-passive', source: `Zodiac: ${data.Zodiac.Name || data.Zodiac.Essence}`, context: 'Passive', texts: [data.Zodiac.Passive] },
@@ -68,10 +58,7 @@ export function sheetProtections(
     })),
     ...data.Notes.map((item, index) => ({ id: `note:${index}`, source: `Other Note: ${item.Title}`, context: '', texts: [item.Title, item.Body] })),
     ...(data.Statuses ?? []).map((item, index) => ({ id: `status:${index}`, source: `Status: ${item.Name}`, context: item.Duration, texts: [item.Name, item.Rules] })),
-    // Filter out Divine Sign injuries if we're consolidating
-    ...(divineSignInjuries.length > 1
-      ? []
-      : (data.Injuries ?? []).map((item, index) => ({ id: `injury:${index}`, source: `Injury: ${item.Name || item.Location}`, context: item.Duration, texts: [item.Name, item.Result] }))),
+    // Skip injuries - they don't have proper Result field for protection detection
     ...data.Armour.map((item, index) => ({ id: `armour:${index}`, source: `Armour: ${item.Name}`, context: item.Slot, texts: [item.Name, item.Type] })),
     ...(data.Inventory ?? []).map((item, index) => ({ id: `inventory:${index}`, source: `Inventory: ${item.Name}`, context: `Quantity ${item.Quantity}`, texts: [item.Name] })),
     ...data.Essences.map((item, index) => ({ id: `essence:${index}`, source: `Essence: ${item.Name}`, context: '', texts: [item.Name, ...(item.Markers ?? [])] })),
@@ -99,28 +86,6 @@ export function sheetProtections(
       }))
     }))
   })
-
-  // Add consolidated Divine Sign entry if needed
-  if (divineSignInjuries.length > 1) {
-    const slots = divineSignInjuries
-      .map((inj) => inj.Location)
-      .filter(Boolean)
-      .sort()
-      .map((s) => s.charAt(0).toUpperCase() + s.slice(1))
-      .join(', ')
-
-    protections.push({
-      id: 'divine-sign-consolidated',
-      group: 'Immunities',
-      source: 'Divine Sign - Injury Immunities',
-      context: slots,
-      text: `${divineSignInjuries.length} body part${divineSignInjuries.length === 1 ? '' : 's'} protected from injury`,
-    })
-
-    if (typeof window !== 'undefined') {
-      (window as any).debugConsolidated = true
-    }
-  }
 
   return protections
 }
