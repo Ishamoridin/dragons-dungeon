@@ -3835,6 +3835,56 @@ h1 {
   overflow-wrap: anywhere;
 }
 
+.essence-defenses {
+  grid-column: 1 / -1;
+  margin-top: 12px;
+  padding: 12px;
+  border: 1px solid var(--skin-border, rgba(255, 255, 255, 0.12));
+  border-radius: 8px;
+  background: var(--skin-control-bg, rgba(255, 255, 255, 0.02));
+}
+
+.essence-defenses h3 {
+  margin: 0 0 8px;
+  font-size: 0.95rem;
+}
+
+.essence-defense-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(180px, 100%), 1fr));
+  gap: 8px;
+}
+
+.essence-defense-item {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 10px;
+  border: 1px solid var(--skin-border, rgba(255, 255, 255, 0.12));
+  border-radius: 6px;
+  background: var(--skin-control-bg, rgba(255, 255, 255, 0.03));
+  cursor: help;
+  font-size: 0.85rem;
+  min-width: 0;
+}
+
+.essence-defense-item strong {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.essence-defense-value {
+  flex-shrink: 0;
+  font-variant-numeric: tabular-nums;
+  color: var(--skin-accent, #8967ff);
+  font-weight: 600;
+  white-space: nowrap;
+}
+
 .essence-combat-actions,
 .essence-combat-resero {
   display: flex;
