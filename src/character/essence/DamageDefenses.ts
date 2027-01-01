@@ -100,6 +100,9 @@ export function detectDamageDefenses(data: EssenceCharacterData, activeStages: s
     processText(injury.Result, `Injury: ${injury.Name || injury.Location}`)
   })
 
+  // Tier 5 essences that bypass immunity
+  const tier5Essences = ['Harmony', 'Heart', 'Breach', 'Chaos', 'Soul', 'Rift']
+
   data.Essences.forEach(essence => {
     (essence.Markers ?? []).forEach(marker => {
       processText(marker, `Essence: ${essence.Name}`)
@@ -114,6 +117,28 @@ export function detectDamageDefenses(data: EssenceCharacterData, activeStages: s
         vulnerability: 'normal',
         sources: [{ source: `Essence: ${essence.Name}`, effect: 'Available' }]
       })
+    }
+
+    // Add True damage immunity for non-Tier 5 essences
+    if (!tier5Essences.includes(essence.Name)) {
+      const trueKey = 'true'
+      if (!defenseMap.has(trueKey)) {
+        defenseMap.set(trueKey, {
+          damageType: 'True',
+          modifier: 100,
+          description: 'Immune',
+          vulnerability: 'immune',
+          sources: [{ source: `Essence: ${essence.Name}`, effect: 'Immune to True' }]
+        })
+      } else {
+        const trueDefense = defenseMap.get(trueKey)!
+        if (trueDefense.modifier < 100) {
+          trueDefense.modifier = 100
+          trueDefense.vulnerability = 'immune'
+          trueDefense.description = 'Immune'
+        }
+        trueDefense.sources.push({ source: `Essence: ${essence.Name}`, effect: 'Immune to True' })
+      }
     }
   })
 
