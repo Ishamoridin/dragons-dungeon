@@ -583,7 +583,10 @@ export function EssenceCombatModule({
                     <h4>Immunities</h4>
                     <div className="essence-defense-list">
                       {organizedImmunities.map((immunity) => {
-                        const tooltip = immunity.sources.map((s) => `${s.source}${s.context ? ` · ${s.context}` : ''}`).join('\n')
+                        const tooltip = immunity.sources.map((s) => {
+                          const context = s.context && !/not\s+applicable/i.test(s.context) ? ` · ${s.context}` : ''
+                          return `${s.source}${context}\n${s.text}`
+                        }).join('\n\n')
                         return (
                           <div key={immunity.damageType} className="essence-defense-row essence-defense-immune" title={tooltip}>
                             <span className="essence-defense-type">{immunity.damageType}</span>
@@ -599,7 +602,10 @@ export function EssenceCombatModule({
                     <h4>Resistances &amp; damage reduction</h4>
                     <div className="essence-defense-list">
                       {organizeResistances(resistances).map((resistance) => {
-                        const tooltip = resistance.sources.map((s) => `${s.source}${s.context ? ` · ${s.context}` : ''}`).join('\n')
+                        const tooltip = resistance.sources.map((s) => {
+                          const context = s.context && !/not\s+applicable/i.test(s.context) ? ` · ${s.context}` : ''
+                          return `${s.source}${context}\n${s.text}`
+                        }).join('\n\n')
                         return (
                           <div key={resistance.damageType} className="essence-defense-row essence-defense-resistant" title={tooltip}>
                             <span className="essence-defense-type">{resistance.damageType}</span>

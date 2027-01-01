@@ -11,7 +11,7 @@ export type DamageTypeDefense = {
 export type ImmunityDefense = {
   damageType: string
   description: string
-  sources: { source: string; context: string }[]
+  sources: { source: string; context: string; text: string }[]
 }
 
 const DAMAGE_TYPES = [
@@ -216,7 +216,7 @@ export function organizeImmunities(protections: Array<{ text: string; source: st
           })
         }
         const immunity = damageTypeMap.get(key)!
-        immunity.sources.push({ source: protection.source, context: protection.context })
+        immunity.sources.push({ source: protection.source, context: protection.context, text: protection.text })
       }
     })
   })
@@ -257,7 +257,7 @@ export function organizeResistances(protections: Array<{ text: string; source: s
           })
         }
         const resistance = damageTypeMap.get(key)!
-        resistance.sources.push({ source: protection.source, context: protection.context })
+        resistance.sources.push({ source: protection.source, context: protection.context, text: protection.text })
       }
     })
   })
