@@ -266,6 +266,9 @@ export function organizeResistances(protections: Array<{ text: string; source: s
         // Skip Rind and Resistance - it's technique-specific resistance, not blanket damage reduction
         if (/rind\s+and\s+resistance|vexorion/i.test(protection.source)) return
 
+        // Skip Tempered by Insight - it's about damage conversion/output, not damage reduction
+        if (/tempered\s+by\s+insight/i.test(protection.source)) return
+
         // Try to extract reduction percentage from common patterns
         let reduction = '50%'
         const percentMatch = protection.text.match(/(\d+)%(?:\s+less|(?:\s+reduction)?|\s+damage)/i)
