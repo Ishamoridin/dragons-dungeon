@@ -251,6 +251,9 @@ export function organizeResistances(protections: Array<{ text: string; source: s
     DAMAGE_TYPES_LIST.forEach((dmgType) => {
       const pattern = new RegExp(`\\b${dmgType}\\b`, 'i')
       if (pattern.test(protection.text)) {
+        // Skip Willpower mentions that are just costs or losses, not resistances
+        if (dmgType.toLowerCase() === 'willpower' && /rind.*resistance|pay|loses?|cost/i.test(protection.text)) return
+
         // Try to extract reduction percentage from common patterns
         let reduction = '50%'
         const percentMatch = protection.text.match(/(\d+)%(?:\s+less|(?:\s+reduction)?|\s+damage)/i)
