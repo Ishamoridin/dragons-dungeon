@@ -7,6 +7,7 @@ import { ATTRIBUTE_GROUPS, ESSENCE_ATTRIBUTES, ESSENCE_SKILLS, isGymCharacter, i
 import type { EssenceCharacterData } from './EssenceTypes'
 import { movementFor, rollModifiersFor, sheetRuleModifiers, splitEssenceTrait, type RollTarget } from './SheetMechanics'
 import { sheetProtections } from './SheetProtections'
+import { detectDamageDefenses } from './DamageDefenses'
 
 export type ResourceKey = 'hp' | 'reiryoku' | 'willpower'
 export type CurrentValues = Partial<Record<ResourceKey, number>>
@@ -289,9 +290,11 @@ export function EssenceCombatModule({
   const [used, setUsed] = useState<string[]>([])
   const [amounts, setAmounts] = useState<Record<string, number>>({})
   const [choices, setChoices] = useState<Record<string, string>>({})
+  const [showDefenses, setShowDefenses] = useState(false)
 
   const actions = buildActions(data, stats)
   const protections = sheetProtections(data, stats.reseroActive?.stages ?? [], reseroStage, activeWeapons)
+  const defenses = detectDamageDefenses(data, stats.reseroActive?.stages ?? [])
   const reiryoku = clampCurrent(current.reiryoku, stats.maxReiryoku)
   const willpower = clampCurrent(current.willpower, stats.maxWillpower)
 
@@ -453,6 +456,7 @@ export function EssenceCombatModule({
         <button type="button" onClick={() => setOpenStats('attributes')}>{STATS_LABELS.attributes} <span>{ESSENCE_ATTRIBUTES.length}</span></button>
         <button type="button" onClick={() => setOpenStats('skills')}>{STATS_LABELS.skills} <span>{ESSENCE_SKILLS.length}</span></button>
         <button type="button" onClick={() => setOpenStats('combat')}>{STATS_LABELS.combat} <span>{derived.filter(([, , rollable]) => rollable).length}</span></button>
+        <button type="button" onClick={() => setShowDefenses(!showDefenses)}>Defenses {defenses.length > 0 && <span>{defenses.length}</span>}</button>
       </div>
 
       <div className="essence-combat-resero essence-combat-weapons" role="group" aria-label="Spirit weapons">
@@ -580,6 +584,28 @@ export function EssenceCombatModule({
             </div>
           })}
       </section>
+
+      {showDefenses && (
+        <section className="essence-defenses" aria-labelledby="essence-defenses-title">
+          <h3 id="essence-defenses-title">Damage type defenses</h3>
+          <p className="essence-note">Detected damage modifiers from the sheet. Numbers show highest modifier; * indicates conditional modifiers.</p>
+          {defenses.length === 0
+            ? <p className="essence-note">No damage modifiers detected in the sheet.</p>
+            : <div className="essence-defense-list">
+              {defenses.map((defense) => {
+                const hasConditional = defense.sources.some((s) => s.context && s.context.length > 20)
+                const tooltip = defense.sources.map((s) => `${s.source}${s.context ? ` (${s.context})` : ''}: ${s.value > 0 ? '+' : ''}${s.value}%`).join('\n')
+                return (
+                  <div key={defense.damageType} className="essence-defense-item" title={tooltip}>
+                    <strong>{defense.damageType}</strong>
+                    <span className="essence-defense-value">{defense.modifier > 0 ? '+' : ''}{defense.modifier}%{hasConditional && ' *'}</span>
+                  </div>
+                )
+              })}
+            </div>
+          }
+        </section>
+      )}
 
       {message && <p className="essence-note" role="status">{message}</p>}
 
