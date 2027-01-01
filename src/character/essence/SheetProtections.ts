@@ -93,23 +93,12 @@ export function sheetProtections(
   )
 
   if (divineSignInjuries.length > 1) {
-    // Debug: log what we're looking for
-    console.log('Divine Sign injuries:', divineSignInjuries.map(inj => ({
-      Name: inj.Name,
-      Location: inj.Location,
-      Result: inj.Result,
-      expectedSource: `Injury: ${inj.Name || inj.Location}`
-    })))
-    console.log('Protection entries before filtering:', protections.filter(p => p.group === 'Immunities').map(p => ({
-      source: p.source,
-      text: p.text
-    })))
-
     // Remove injuries with Divine Sign from protections
+    // Check if protection is from a Divine Sign injury: source starts with "Injury: " and text is "Divine Sign - Immune"
     const filtered = protections.filter((p) => {
       if (p.group !== 'Immunities') return true
-      // Remove entries that came from Divine Sign injuries by checking source
-      return !divineSignInjuries.some((inj) => p.source === `Injury: ${inj.Name || inj.Location}`)
+      // Remove entries that are Divine Sign immunities from injuries
+      return !(p.source.startsWith('Injury: ') && p.text === 'Divine Sign - Immune')
     })
 
     // Add single consolidated entry
