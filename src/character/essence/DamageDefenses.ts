@@ -119,8 +119,9 @@ export function detectDamageDefenses(data: EssenceCharacterData, activeStages: s
       })
     }
 
-    // Add True damage immunity for non-Tier 5 essences
-    if (!tier5Essences.includes(essence.Name)) {
+    // Add True damage immunity for non-Tier 5 essences (excluding conversion variants like "(Miracle) v")
+    const isConversionVariant = essence.Name.match(/\s+v$|\(.*\)\s+v$/i)
+    if (!tier5Essences.includes(essence.Name) && !isConversionVariant) {
       const trueKey = 'true'
       if (!defenseMap.has(trueKey)) {
         defenseMap.set(trueKey, {
