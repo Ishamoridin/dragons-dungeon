@@ -136,4 +136,3 @@ export function sheetProtections(
 
   return protections
 }
-}
