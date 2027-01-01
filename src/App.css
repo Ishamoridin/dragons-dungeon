@@ -3877,42 +3877,96 @@ h1 {
 .essence-defenses h3 {
   margin: 0 0 8px;
   font-size: 0.95rem;
+  color: var(--text-h, #f3f4f6);
 }
 
 .essence-defense-list {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(180px, 100%), 1fr));
-  gap: 8px;
-}
-
-.essence-defense-item {
   display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 8px;
-  padding: 8px 10px;
-  border: 1px solid var(--skin-border, rgba(255, 255, 255, 0.12));
-  border-radius: 6px;
-  background: var(--skin-control-bg, rgba(255, 255, 255, 0.03));
-  cursor: help;
+  flex-direction: column;
+  gap: 2px;
   font-size: 0.85rem;
-  min-width: 0;
 }
 
-.essence-defense-item strong {
-  flex: 1;
+.essence-defense-row {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  gap: 12px;
+  padding: 6px 8px;
+  border-radius: 4px;
+  cursor: help;
+  transition: background-color 0.2s;
+  background: rgba(255, 255, 255, 0.02);
+  border-left: 3px solid transparent;
+}
+
+.essence-defense-row:hover {
+  background: rgba(255, 255, 255, 0.05);
+}
+
+.essence-defense-type {
+  font-weight: 500;
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-.essence-defense-value {
+.essence-defense-desc {
   flex-shrink: 0;
   font-variant-numeric: tabular-nums;
-  color: var(--skin-accent, #8967ff);
-  font-weight: 600;
   white-space: nowrap;
+}
+
+.essence-defense-immune {
+  border-left-color: #4ade80;
+}
+
+.essence-defense-immune .essence-defense-type {
+  color: #4ade80;
+}
+
+.essence-defense-immune .essence-defense-desc {
+  color: #4ade80;
+  font-weight: 600;
+}
+
+.essence-defense-resistant {
+  border-left-color: #60a5fa;
+}
+
+.essence-defense-resistant .essence-defense-type {
+  color: #60a5fa;
+}
+
+.essence-defense-resistant .essence-defense-desc {
+  color: #60a5fa;
+}
+
+.essence-defense-normal {
+  border-left-color: #9ca3af;
+  opacity: 0.7;
+}
+
+.essence-defense-normal .essence-defense-type {
+  color: #9ca3af;
+}
+
+.essence-defense-normal .essence-defense-desc {
+  color: #9ca3af;
+}
+
+.essence-defense-vulnerable {
+  border-left-color: #f87171;
+}
+
+.essence-defense-vulnerable .essence-defense-type {
+  color: #f87171;
+}
+
+.essence-defense-vulnerable .essence-defense-desc {
+  color: #f87171;
+  font-weight: 600;
 }
 
 .essence-combat-actions,

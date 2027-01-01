@@ -618,18 +618,17 @@ export function EssenceCombatModule({
 
       {showDefenses && (
         <section className="essence-defenses" aria-labelledby="essence-defenses-title">
-          <h3 id="essence-defenses-title">Damage type defenses</h3>
-          <p className="essence-note">Detected damage modifiers from the sheet. Numbers show highest modifier; * indicates conditional modifiers.</p>
+          <h3 id="essence-defenses-title">Damage defenses</h3>
           {defenses.length === 0
             ? <p className="essence-note">No damage modifiers detected in the sheet.</p>
             : <div className="essence-defense-list">
               {defenses.map((defense) => {
-                const hasConditional = defense.sources.some((s) => s.context && s.context.length > 20)
-                const tooltip = defense.sources.map((s) => `${s.source}${s.context ? ` (${s.context})` : ''}: ${s.value > 0 ? '+' : ''}${s.value}%`).join('\n')
+                const tooltip = defense.sources.map((s) => `${s.source}: ${s.effect}`).join('\n')
+                const colorClass = `essence-defense-${defense.vulnerability}`
                 return (
-                  <div key={defense.damageType} className="essence-defense-item" title={tooltip}>
-                    <strong>{defense.damageType}</strong>
-                    <span className="essence-defense-value">{defense.modifier > 0 ? '+' : ''}{defense.modifier}%{hasConditional && ' *'}</span>
+                  <div key={defense.damageType} className={`essence-defense-row ${colorClass}`} title={tooltip}>
+                    <span className="essence-defense-type">{defense.damageType}</span>
+                    <span className="essence-defense-desc">{defense.description}</span>
                   </div>
                 )
               })}

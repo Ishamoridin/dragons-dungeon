@@ -3,14 +3,15 @@ import type { EssenceCharacterData } from './EssenceTypes'
 export type DamageTypeDefense = {
   damageType: string
   modifier: number
-  conditional: boolean
-  sources: { source: string; value: number; context?: string }[]
+  description: string
+  vulnerability: 'immune' | 'resistant' | 'normal' | 'vulnerable'
+  sources: { source: string; effect: string }[]
 }
 
 const DAMAGE_TYPES = [
   'Physical', 'Willpower', 'Reiryoku', 'Reiatsu', 'True', 'Fire', 'Magma', 'Reishi',
-  'Light', 'Entropy', 'Evil', 'Piercing', 'Slashing', 'Blunt', 'Reiryoku-based', 'Reiatsu-based',
-  'Reishi-based', 'Holy', 'Shadow', 'Cold', 'Lightning', 'Wind', 'Earth', 'Water'
+  'Light', 'Entropy', 'Evil', 'Piercing', 'Slashing', 'Blunt', 'Holy', 'Shadow',
+  'Cold', 'Lightning', 'Wind', 'Earth', 'Water'
 ]
 
 function extractDamageModifiers(text: string): { type: string; value: number; context: string }[] {
@@ -20,7 +21,6 @@ function extractDamageModifiers(text: string): { type: string; value: number; co
     const patterns = [
       new RegExp(`(?:takes?|suffers?|receives?|deals?)\\s+(?:only\\s+)?(-?\\d+)%\\s+(?:\\w+\\s+)*${dmgType}\\s+damage`, 'gi'),
       new RegExp(`${dmgType}\\s+damage[^.]*?(-?\\d+)%`, 'gi'),
-      new RegExp(`(?:reduced|increased|halved|doubled|tripled|resist|immune|vulnerable)\\s+(?:to\\s+)?${dmgType}`, 'gi'),
     ]
 
     for (const pattern of patterns) {
@@ -28,7 +28,7 @@ function extractDamageModifiers(text: string): { type: string; value: number; co
       while ((match = pattern.exec(text)) !== null) {
         const value = match[1] ? Number(match[1]) : 0
         if (value !== 0) {
-          const context = text.substring(Math.max(0, match.index - 50), Math.min(text.length, match.index + 100)).trim()
+          const context = text.substring(Math.max(0, match.index - 30), Math.min(text.length, match.index + 80)).trim()
           results.push({ type: dmgType, value, context })
         }
       }
@@ -53,11 +53,11 @@ export function detectDamageDefenses(data: EssenceCharacterData, activeStages: s
       const existing = defenseMap.get(key) ?? {
         damageType: mod.type,
         modifier: 0,
-        conditional: false,
+        description: 'Normal',
+        vulnerability: 'normal' as const,
         sources: []
       }
-      existing.sources.push({ source, value: mod.value, context: mod.context })
-      existing.conditional = existing.conditional || mod.context.length > 20
+      existing.sources.push({ source, effect: `${mod.value > 0 ? '+' : ''}${mod.value}%` })
       if (Math.abs(mod.value) > Math.abs(existing.modifier)) {
         existing.modifier = mod.value
       }
@@ -104,11 +104,58 @@ export function detectDamageDefenses(data: EssenceCharacterData, activeStages: s
     (essence.Markers ?? []).forEach(marker => {
       processText(marker, `Essence: ${essence.Name}`)
     })
+    // Essence types are also damage types
+    const essenceName = essence.Name.toLowerCase()
+    if (!defenseMap.has(essenceName)) {
+      defenseMap.set(essenceName, {
+        damageType: essence.Name,
+        modifier: 0,
+        description: 'Normal',
+        vulnerability: 'normal',
+        sources: [{ source: `Essence: ${essence.Name}`, effect: 'Available' }]
+      })
+    }
   })
 
-  return Array.from(defenseMap.values()).sort((a, b) => {
-    const aAbs = Math.abs(a.modifier)
-    const bAbs = Math.abs(b.modifier)
-    return bAbs - aAbs || a.damageType.localeCompare(b.damageType)
+  // Update descriptions based on modifiers and consolidate
+  const result: DamageTypeDefense[] = []
+  for (const [, defense] of defenseMap) {
+    // Consolidate similar effects
+    const uniqueSources = new Map<string, string>()
+    for (const source of defense.sources) {
+      const key = source.effect.toLowerCase()
+      if (!uniqueSources.has(key)) {
+        uniqueSources.set(key, source.source)
+      }
+    }
+    defense.sources = Array.from(uniqueSources).map(([effect, source]) => ({ source, effect }))
+
+    // Determine vulnerability level and description
+    if (defense.modifier >= 100) {
+      defense.vulnerability = 'immune'
+      defense.description = 'Immune'
+    } else if (defense.modifier >= 50) {
+      defense.vulnerability = 'resistant'
+      defense.description = `${defense.modifier}% reduction`
+    } else if (defense.modifier > 0) {
+      defense.vulnerability = 'resistant'
+      defense.description = `${defense.modifier}% reduction`
+    } else if (defense.modifier === 0) {
+      defense.vulnerability = 'normal'
+      defense.description = 'Normal'
+    } else {
+      defense.vulnerability = 'vulnerable'
+      defense.description = `Vulnerable ${defense.modifier}%`
+    }
+
+    result.push(defense)
+  }
+
+  return result.sort((a, b) => {
+    const vulnOrder = { immune: 0, resistant: 1, normal: 2, vulnerable: 3 }
+    const aVuln = vulnOrder[a.vulnerability]
+    const bVuln = vulnOrder[b.vulnerability]
+    if (aVuln !== bVuln) return aVuln - bVuln
+    return a.damageType.localeCompare(b.damageType)
   })
 }
