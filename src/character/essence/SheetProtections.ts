@@ -35,6 +35,11 @@ export function sheetProtections(
     (injury) => injury.Result && /divine\s+sign/i.test(injury.Result)
   )
 
+  // Store in window for debugging
+  if (typeof window !== 'undefined') {
+    (window as any).debugDivineSign = { count: divineSignInjuries.length, injuries: divineSignInjuries }
+  }
+
   const sources: Source[] = [
     { id: 'concept', source: 'Character concept', context: '', texts: [data.Concept] },
     { id: 'zodiac-passive', source: `Zodiac: ${data.Zodiac.Name || data.Zodiac.Essence}`, context: 'Passive', texts: [data.Zodiac.Passive] },
@@ -111,6 +116,10 @@ export function sheetProtections(
       context: slots,
       text: `${divineSignInjuries.length} body part${divineSignInjuries.length === 1 ? '' : 's'} protected from injury`,
     })
+
+    if (typeof window !== 'undefined') {
+      (window as any).debugConsolidated = true
+    }
   }
 
   return protections
