@@ -7,7 +7,7 @@ import { ATTRIBUTE_GROUPS, ESSENCE_ATTRIBUTES, ESSENCE_SKILLS, isGymCharacter, i
 import type { EssenceCharacterData } from './EssenceTypes'
 import { movementFor, rollModifiersFor, sheetRuleModifiers, splitEssenceTrait, type RollTarget } from './SheetMechanics'
 import { sheetProtections } from './SheetProtections'
-import { detectDamageDefenses, organizeImmunities } from './DamageDefenses'
+import { detectDamageDefenses, organizeImmunities, organizeResistances } from './DamageDefenses'
 
 export type ResourceKey = 'hp' | 'reiryoku' | 'willpower'
 export type CurrentValues = Partial<Record<ResourceKey, number>>
@@ -597,13 +597,17 @@ export function EssenceCombatModule({
                 {resistances.length > 0 && (
                   <div>
                     <h4>Resistances &amp; damage reduction</h4>
-                    <ul className="essence-protection-list">
-                      {resistances.map((entry, idx) => (
-                        <li key={`resistance-${idx}`} title={`${entry.source}${entry.context ? ` · ${entry.context}` : ''}`}>
-                          {entry.text}
-                        </li>
-                      ))}
-                    </ul>
+                    <div className="essence-defense-list">
+                      {organizeResistances(resistances).map((resistance) => {
+                        const tooltip = resistance.sources.map((s) => `${s.source}${s.context ? ` · ${s.context}` : ''}`).join('\n')
+                        return (
+                          <div key={resistance.damageType} className="essence-defense-row essence-defense-resistant" title={tooltip}>
+                            <span className="essence-defense-type">{resistance.damageType}</span>
+                            <span className="essence-defense-desc">{resistance.description}</span>
+                          </div>
+                        )
+                      })}
+                    </div>
                   </div>
                 )}
               </>

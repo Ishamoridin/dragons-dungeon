@@ -220,3 +220,41 @@ export function organizeImmunities(protections: Array<{ text: string; source: st
 
   return Array.from(damageTypeMap.values()).sort((a, b) => a.damageType.localeCompare(b.damageType))
 }
+
+export function organizeResistances(protections: Array<{ text: string; source: string; context: string }>): ImmunityDefense[] {
+  const damageTypeMap = new Map<string, ImmunityDefense>()
+  const DAMAGE_TYPES_LIST = [
+    'Physical', 'Willpower', 'Reiryoku', 'Reiatsu', 'True', 'Fire', 'Magma', 'Reishi',
+    'Light', 'Entropy', 'Evil', 'Piercing', 'Slashing', 'Blunt', 'Holy', 'Shadow',
+    'Cold', 'Lightning', 'Wind', 'Earth', 'Water'
+  ]
+
+  protections.forEach((protection) => {
+    DAMAGE_TYPES_LIST.forEach((dmgType) => {
+      const pattern = new RegExp(`\\b${dmgType}\\b`, 'i')
+      if (pattern.test(protection.text)) {
+        // Try to extract reduction percentage from common patterns
+        let reduction = '50%'
+        const percentMatch = protection.text.match(/(\d+)%(?:\s+less|(?:\s+reduction)?|\s+damage)/i)
+        if (percentMatch) {
+          reduction = `${percentMatch[1]}% reduction`
+        } else if (/halved|half/i.test(protection.text)) {
+          reduction = '50% reduction'
+        }
+
+        const key = dmgType.toLowerCase()
+        if (!damageTypeMap.has(key)) {
+          damageTypeMap.set(key, {
+            damageType: dmgType,
+            description: reduction,
+            sources: []
+          })
+        }
+        const resistance = damageTypeMap.get(key)!
+        resistance.sources.push({ source: protection.source, context: protection.context })
+      }
+    })
+  })
+
+  return Array.from(damageTypeMap.values()).sort((a, b) => a.damageType.localeCompare(b.damageType))
+}
