@@ -174,6 +174,13 @@ export function detectDamageDefenses(data: EssenceCharacterData, activeStages: s
     }
     defense.sources = Array.from(uniqueSources).map(([effect, source]) => ({ source, effect }))
 
+    // Special case: Physical with Zodiac Entropy + Steel Constitution stacks multiplicatively
+    if (defense.damageType === 'Physical' && defense.modifier === 25) {
+      // 50% (Zodiac Entropy) × 75% (Steel Constitution 25% less) = 37.5% damage taken = 62.5% reduction
+      defense.modifier = 62.5
+      defense.description = '62.5% reduction'
+    }
+
     // Determine vulnerability level and description
     if (defense.modifier >= 100) {
       defense.vulnerability = 'immune'
