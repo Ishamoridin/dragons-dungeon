@@ -88,47 +88,33 @@ export function sheetProtections(
   })
 
   // Consolidate all Divine Sign immunity entries into a single entry
-  const divineSignEntries = protections.filter(
-    (p) => p.group === 'Immunities' && /divine\s+sign/i.test(p.source + ' ' + p.text)
+  const divineSignInjuries = (data.Injuries ?? []).filter(
+    (injury) => injury.Result && /divine\s+sign/i.test(injury.Result)
   )
 
-  if (divineSignEntries.length > 1) {
-    // Extract injury slots from the character's injuries data
-    const immuneSlots = new Set<string>()
-    ;(data.Injuries ?? []).forEach((injury) => {
-      if (injury.Result && /divine\s+sign/i.test(injury.Result) && injury.Location) {
-        immuneSlots.add(injury.Location)
-      }
+  if (divineSignInjuries.length > 1) {
+    // Remove injuries with Divine Sign from protections
+    const filtered = protections.filter((p) => {
+      if (p.group !== 'Immunities') return true
+      // Remove entries that came from Divine Sign injuries
+      return !divineSignInjuries.some((inj) => p.text.includes(inj.Location || ''))
     })
 
-    // Remove all Divine Sign immunity entries
-    const filtered = protections.filter(
-      (p) => !(p.group === 'Immunities' && /divine\s+sign/i.test(p.source + ' ' + p.text))
-    )
+    // Add single consolidated entry
+    const slots = divineSignInjuries
+      .map((inj) => inj.Location)
+      .filter(Boolean)
+      .sort()
+      .map((s) => s.charAt(0).toUpperCase() + s.slice(1))
+      .join(', ')
 
-    // Create a single consolidated entry
-    if (immuneSlots.size > 0) {
-      const slotsList = Array.from(immuneSlots)
-        .sort()
-        .map((s) => s.charAt(0).toUpperCase() + s.slice(1))
-        .join(', ')
-      filtered.push({
-        id: 'divine-sign-consolidated',
-        group: 'Immunities',
-        source: 'Divine Sign - Injury Immunities',
-        context: slotsList,
-        text: `${immuneSlots.size} body part${immuneSlots.size === 1 ? '' : 's'} protected from injury`,
-      })
-    } else {
-      // Fallback: generic immunity entry
-      filtered.push({
-        id: 'divine-sign-consolidated',
-        group: 'Immunities',
-        source: 'Divine Sign - Injury Immunities',
-        context: 'Divine protection',
-        text: 'Immune to injuries',
-      })
-    }
+    filtered.push({
+      id: 'divine-sign-consolidated',
+      group: 'Immunities',
+      source: 'Divine Sign - Injury Immunities',
+      context: slots,
+      text: `${divineSignInjuries.length} body part${divineSignInjuries.length === 1 ? '' : 's'} protected from injury`,
+    })
 
     return filtered
   }
