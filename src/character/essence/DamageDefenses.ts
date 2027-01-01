@@ -149,6 +149,18 @@ export function detectDamageDefenses(data: EssenceCharacterData, activeStages: s
     }
   })
 
+  // Add Chaos vulnerability (treble damage)
+  const chaosKey = 'chaos'
+  if (!defenseMap.has(chaosKey)) {
+    defenseMap.set(chaosKey, {
+      damageType: 'Chaos',
+      modifier: -200,
+      description: 'Vulnerable x3',
+      vulnerability: 'vulnerable',
+      sources: [{ source: 'Divine Sign - Body', effect: 'Treble damage' }]
+    })
+  }
+
   // Update descriptions based on modifiers and consolidate
   const result: DamageTypeDefense[] = []
   for (const [, defense] of defenseMap) {
