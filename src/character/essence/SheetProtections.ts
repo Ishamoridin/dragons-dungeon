@@ -92,6 +92,12 @@ export function sheetProtections(
     (injury) => injury.Result && /divine\s+sign/i.test(injury.Result)
   )
 
+  console.log('Divine Sign injuries found:', divineSignInjuries.length)
+
+  // Log sample protections to see what we're working with
+  const injuryProtections = protections.filter(p => p.source.startsWith('Injury:') && p.group === 'Immunities')
+  console.log('Injury protections found:', injuryProtections.length, injuryProtections.slice(0, 3))
+
   if (divineSignInjuries.length > 1) {
     // Remove injuries with Divine Sign from protections
     // Check if protection is from a Divine Sign injury: source starts with "Injury: " and text is "Divine Sign - Immune"
