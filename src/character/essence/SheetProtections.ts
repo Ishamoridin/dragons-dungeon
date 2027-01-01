@@ -64,7 +64,7 @@ export function sheetProtections(
     ...data.Essences.map((item, index) => ({ id: `essence:${index}`, source: `Essence: ${item.Name}`, context: '', texts: [item.Name, ...(item.Markers ?? [])] })),
   ]
 
-  return sources.flatMap((source) => {
+  const protections = sources.flatMap((source) => {
     const seen = new Set<string>()
     return source.texts.flatMap((text, fieldIndex) => passages(text ?? '').flatMap((passage, passageIndex) => {
       if (seen.has(passage.toLowerCase())) return []
@@ -86,4 +86,36 @@ export function sheetProtections(
       }))
     }))
   })
+
+  // Consolidate injury immunities from Divine Sign into a single entry
+  const injuryPattern = /(?:immune|invulnerable|cannot be (?:harmed|damaged))\s+(?:to )?(?:injuries?|wounds?)\s+(?:on|at|to)?\s*(?:the\s+)?(\w+(?:\s+\w+)?)/gi
+  const divineSignEntries = protections.filter((p) => p.source === 'Essence: Divine Sign' && p.group === 'Immunities')
+
+  if (divineSignEntries.length > 1) {
+    const bodyParts = new Set<string>()
+    divineSignEntries.forEach((entry) => {
+      const matches = entry.text.matchAll(injuryPattern)
+      for (const match of matches) {
+        if (match[1]) {
+          bodyParts.add(match[1].toLowerCase())
+        }
+      }
+    })
+
+    if (bodyParts.size > 0) {
+      // Remove individual injury immunity entries and replace with consolidated one
+      const filtered = protections.filter((p) => !(p.source === 'Essence: Divine Sign' && p.group === 'Immunities' && /injur|wound|harmed|damaged/.test(p.text)))
+      const bodyPartsList = Array.from(bodyParts).sort().join(', ')
+      filtered.push({
+        id: 'divine-sign-consolidated-injuries',
+        group: 'Immunities',
+        source: 'Essence: Divine Sign',
+        context: 'Body parts immune to injury',
+        text: `Immune to injuries on: ${bodyPartsList}`,
+      })
+      return filtered
+    }
+  }
+
+  return protections
 }
