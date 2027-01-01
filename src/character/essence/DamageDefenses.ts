@@ -201,6 +201,9 @@ export function organizeImmunities(protections: Array<{ text: string; source: st
   ]
 
   protections.forEach((protection) => {
+    // Skip Construct Reishi Repair - it's healing/repair, not immunity
+    if (/construct.*reishi.*repair/i.test(protection.source)) return
+
     DAMAGE_TYPES_LIST.forEach((dmgType) => {
       const pattern = new RegExp(`\\b${dmgType}\\b`, 'i')
       if (pattern.test(protection.text)) {
