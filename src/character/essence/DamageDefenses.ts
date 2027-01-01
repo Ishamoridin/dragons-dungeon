@@ -257,6 +257,9 @@ export function organizeResistances(protections: Array<{ text: string; source: s
     DAMAGE_TYPES_LIST.forEach((dmgType) => {
       const pattern = new RegExp(`\\b${dmgType}\\b`, 'i')
       if (pattern.test(protection.text)) {
+        // Skip Fire/Magma mentions that are about preventing true damage, not reducing base damage
+        if ((dmgType.toLowerCase() === 'fire' || dmgType.toLowerCase() === 'magma') && /preventing.*true.damage|true.damage.*preventing/i.test(protection.text)) return
+
         // Skip Willpower mentions that are just costs or losses, not resistances
         if (dmgType.toLowerCase() === 'willpower' && /rind.*resistance|pay|loses?|cost/i.test(protection.text)) return
 
