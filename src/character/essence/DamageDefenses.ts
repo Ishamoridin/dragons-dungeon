@@ -223,7 +223,7 @@ export function organizeImmunities(protections: Array<{ text: string; source: st
         if (dmgType.toLowerCase() === 'reishi' && /poison/i.test(protection.text)) return
 
         // Skip Entropy mentions that are about instant-kill immunity, not damage
-        if (dmgType.toLowerCase() === 'entropy' && /instant.kill/i.test(protection.text)) return
+        if (dmgType.toLowerCase() === 'entropy' && /instant.kill|instant kill/i.test(protection.text)) return
 
         const key = dmgType.toLowerCase()
         if (!damageTypeMap.has(key)) {
