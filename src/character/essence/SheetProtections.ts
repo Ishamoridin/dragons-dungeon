@@ -87,35 +87,53 @@ export function sheetProtections(
     }))
   })
 
-  // Consolidate injury immunities from Divine Sign into a single entry
-  const injuryPattern = /(?:immune|invulnerable|cannot be (?:harmed|damaged))\s+(?:to )?(?:injuries?|wounds?)\s+(?:on|at|to)?\s*(?:the\s+)?(\w+(?:\s+\w+)?)/gi
+  // Consolidate Divine Sign immunities into a single entry with injury slots
   const divineSignEntries = protections.filter((p) => p.source === 'Essence: Divine Sign' && p.group === 'Immunities')
 
-  if (divineSignEntries.length > 1) {
-    const bodyParts = new Set<string>()
-    divineSignEntries.forEach((entry) => {
-      const matches = entry.text.matchAll(injuryPattern)
-      for (const match of matches) {
-        if (match[1]) {
-          bodyParts.add(match[1].toLowerCase())
+  if (divineSignEntries.length > 0) {
+    // Extract injury slots that have Divine Sign immunity from the injuries data
+    const immuneSlots = new Set<string>()
+    ;(data.Injuries ?? []).forEach((injury) => {
+      if (
+        injury.Result &&
+        /divine\s+sign|immune|invulnerable|cannot be (?:harmed|damaged|injured)/i.test(injury.Result)
+      ) {
+        if (injury.Location) {
+          immuneSlots.add(injury.Location)
         }
       }
     })
 
-    if (bodyParts.size > 0) {
-      // Remove individual injury immunity entries and replace with consolidated one
-      const filtered = protections.filter((p) => !(p.source === 'Essence: Divine Sign' && p.group === 'Immunities' && /injur|wound|harmed|damaged/.test(p.text)))
-      const bodyPartsList = Array.from(bodyParts).sort().join(', ')
+    // Remove all Divine Sign immunity entries
+    const filtered = protections.filter((p) => !(p.source === 'Essence: Divine Sign' && p.group === 'Immunities'))
+
+    // Create a single consolidated entry
+    if (immuneSlots.size > 0) {
+      const slotsList = Array.from(immuneSlots)
+        .sort()
+        .map((s) => s.charAt(0).toUpperCase() + s.slice(1))
+        .join(', ')
       filtered.push({
         id: 'divine-sign-consolidated-injuries',
         group: 'Immunities',
         source: 'Essence: Divine Sign',
-        context: 'Body parts immune to injury',
-        text: `Immune to injuries on: ${bodyPartsList}`,
+        context: `${immuneSlots.size} injury slot${immuneSlots.size === 1 ? '' : 's'} immune`,
+        text: slotsList,
       })
-      return filtered
+    } else if (divineSignEntries.length > 0) {
+      // Fallback: if no injury locations found, just create a generic immunity entry
+      filtered.push({
+        id: 'divine-sign-consolidated',
+        group: 'Immunities',
+        source: 'Essence: Divine Sign',
+        context: 'Divine protection',
+        text: 'Immune to injuries',
+      })
     }
+
+    return filtered
   }
 
   return protections
+}
 }
