@@ -7,7 +7,7 @@ import { ATTRIBUTE_GROUPS, ESSENCE_ATTRIBUTES, ESSENCE_SKILLS, isGymCharacter, i
 import type { EssenceCharacterData } from './EssenceTypes'
 import { movementFor, rollModifiersFor, sheetRuleModifiers, splitEssenceTrait, type RollTarget } from './SheetMechanics'
 import { sheetProtections } from './SheetProtections'
-import { detectDamageDefenses } from './DamageDefenses'
+import { detectDamageDefenses, organizeImmunities } from './DamageDefenses'
 
 export type ResourceKey = 'hp' | 'reiryoku' | 'willpower'
 export type CurrentValues = Partial<Record<ResourceKey, number>>
@@ -571,49 +571,44 @@ export function EssenceCombatModule({
         <p className="essence-note">Detected protections from the sheet.</p>
         {protections.length === 0
           ? <p className="essence-note">No matching protections found in the sheet.</p>
-          : (['Immunities', 'Resistances & damage reduction'] as const).map((group) => {
-            const entries = protections.filter((entry) => entry.group === group)
-            if (entries.length === 0) return null
-
-            const damageTypes = new Set<string>()
-            const effects: { text: string; source: string; context: string }[] = []
-
-            entries.forEach((entry) => {
-              const dmgMatch = entry.text.match(/\b(fire|cold|lightning|physical|magical|reiatsu|reiryoku|reishi|willpower|true|piercing|slashing|blunt|holy|shadow|water|earth|wind)\b/gi)
-              if (dmgMatch) {
-                dmgMatch.forEach((type) => damageTypes.add(type.toLowerCase()))
-              }
-              effects.push({ text: entry.text, source: entry.source, context: entry.context })
-            })
+          : (() => {
+            const immunities = protections.filter((p) => p.group === 'Immunities')
+            const resistances = protections.filter((p) => p.group === 'Resistances & damage reduction')
+            const organizedImmunities = organizeImmunities(immunities)
 
             return (
-              <div key={group}>
-                <h4>{group}</h4>
-                {damageTypes.size > 0 && (
-                  <div className="essence-protection-types">
-                    <strong style={{ fontSize: '0.85rem', display: 'block', marginBottom: '4px' }}>Damage types:</strong>
-                    <div className="essence-type-list">
-                      {Array.from(damageTypes).sort().map((type) => (
-                        <span key={type} className="essence-type-tag">{type}</span>
-                      ))}
+              <>
+                {immunities.length > 0 && (
+                  <div>
+                    <h4>Immunities</h4>
+                    <div className="essence-defense-list">
+                      {organizedImmunities.map((immunity) => {
+                        const tooltip = immunity.sources.map((s) => `${s.source}${s.context ? ` · ${s.context}` : ''}`).join('\n')
+                        return (
+                          <div key={immunity.damageType} className="essence-defense-row essence-defense-immune" title={tooltip}>
+                            <span className="essence-defense-type">{immunity.damageType}</span>
+                            <span className="essence-defense-desc">{immunity.description}</span>
+                          </div>
+                        )
+                      })}
                     </div>
                   </div>
                 )}
-                {effects.length > 0 && (
-                  <div className="essence-protection-effects">
-                    <strong style={{ fontSize: '0.85rem', display: 'block', marginBottom: '4px' }}>Effects:</strong>
+                {resistances.length > 0 && (
+                  <div>
+                    <h4>Resistances &amp; damage reduction</h4>
                     <ul className="essence-protection-list">
-                      {effects.map((eff, idx) => (
-                        <li key={`${group}-${idx}`} title={`${eff.source}${eff.context ? ` · ${eff.context}` : ''}`}>
-                          {eff.text}
+                      {resistances.map((entry, idx) => (
+                        <li key={`resistance-${idx}`} title={`${entry.source}${entry.context ? ` · ${entry.context}` : ''}`}>
+                          {entry.text}
                         </li>
                       ))}
                     </ul>
                   </div>
                 )}
-              </div>
+              </>
             )
-          })}
+          })()}
       </section>
 
       {showDefenses && (

@@ -8,6 +8,12 @@ export type DamageTypeDefense = {
   sources: { source: string; effect: string }[]
 }
 
+export type ImmunityDefense = {
+  damageType: string
+  description: string
+  sources: { source: string; context: string }[]
+}
+
 const DAMAGE_TYPES = [
   'Physical', 'Willpower', 'Reiryoku', 'Reiatsu', 'True', 'Fire', 'Magma', 'Reishi',
   'Light', 'Entropy', 'Evil', 'Piercing', 'Slashing', 'Blunt', 'Holy', 'Shadow',
@@ -184,4 +190,33 @@ export function detectDamageDefenses(data: EssenceCharacterData, activeStages: s
     if (aVuln !== bVuln) return aVuln - bVuln
     return a.damageType.localeCompare(b.damageType)
   })
+}
+
+export function organizeImmunities(protections: Array<{ text: string; source: string; context: string }>): ImmunityDefense[] {
+  const damageTypeMap = new Map<string, ImmunityDefense>()
+  const DAMAGE_TYPES_LIST = [
+    'Physical', 'Willpower', 'Reiryoku', 'Reiatsu', 'True', 'Fire', 'Magma', 'Reishi',
+    'Light', 'Entropy', 'Evil', 'Piercing', 'Slashing', 'Blunt', 'Holy', 'Shadow',
+    'Cold', 'Lightning', 'Wind', 'Earth', 'Water', 'Healing'
+  ]
+
+  protections.forEach((protection) => {
+    DAMAGE_TYPES_LIST.forEach((dmgType) => {
+      const pattern = new RegExp(`\\b${dmgType}\\b`, 'i')
+      if (pattern.test(protection.text)) {
+        const key = dmgType.toLowerCase()
+        if (!damageTypeMap.has(key)) {
+          damageTypeMap.set(key, {
+            damageType: dmgType,
+            description: 'Immune',
+            sources: []
+          })
+        }
+        const immunity = damageTypeMap.get(key)!
+        immunity.sources.push({ source: protection.source, context: protection.context })
+      }
+    })
+  })
+
+  return Array.from(damageTypeMap.values()).sort((a, b) => a.damageType.localeCompare(b.damageType))
 }
